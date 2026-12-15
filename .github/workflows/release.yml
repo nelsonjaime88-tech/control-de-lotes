@@ -19,9 +19,9 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -38,6 +38,7 @@ jobs:
         run: |
           V="v$(node -p "require('./package.json').version")"
           echo "Versión a publicar: $V"
+          echo "VERSION_TAG=$V" >> "$GITHUB_ENV"
           if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "$V" != "${GITHUB_REF_NAME}" ]; then
             echo "La etiqueta ${GITHUB_REF_NAME} no coincide con la versión $V de package.json"; exit 1
           fi
@@ -46,6 +47,17 @@ jobs:
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Crear la etiqueta de la versión
+        if: github.ref_type != 'tag'
+        shell: bash
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/${VERSION_TAG}" >/dev/null 2>&1; then
+            echo "La etiqueta ${VERSION_TAG} ya existe en GitHub."
+          else
+            git tag "${VERSION_TAG}"
+            git push origin "refs/tags/${VERSION_TAG}"
+          fi
 
       - name: Construir y publicar el instalador
         run: npx electron-builder --win --publish always

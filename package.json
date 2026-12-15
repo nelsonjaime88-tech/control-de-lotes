@@ -1,0 +1,64 @@
+{
+  "name": "control-de-lotes",
+  "productName": "Control de lotes",
+  "version": "1.0.0",
+  "description": "Control de venta de lotes sobre el plano: estados, clientes, cuotas, recibos y cobros.",
+  "main": "main.js",
+  "author": "Residencial Santa Maria",
+  "license": "UNLICENSED",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TU_USUARIO/control-de-lotes.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never",
+    "release": "electron-builder --win --publish always"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.1",
+    "electron-updater": "6.8.11",
+    "jspdf": "2.5.1",
+    "pdfjs-dist": "3.11.174"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "sv.santamaria.controldelotes",
+    "productName": "Control de lotes",
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "build/icon.ico",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Control de lotes",
+      "artifactName": "Control-de-lotes-Setup-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

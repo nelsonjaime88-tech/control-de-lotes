@@ -42,24 +42,32 @@ jobs:
           if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "$V" != "${GITHUB_REF_NAME}" ]; then
             echo "La etiqueta ${GITHUB_REF_NAME} no coincide con la versión $V de package.json"; exit 1
           fi
-          if gh release view "$V" >/dev/null 2>&1; then
+          D="$(gh release view "$V" --json isDraft --jq .isDraft 2>/dev/null || echo none)"
+          if [ "$D" = "false" ]; then
             echo "Ya existe la versión $V. Sube el número de versión en package.json antes de publicar."; exit 1
+          elif [ "$D" = "true" ]; then
+            echo "Borrando un borrador incompleto de $V que dejó un intento anterior."
+            gh release delete "$V" --yes
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Crear la etiqueta de la versión
-        if: github.ref_type != 'tag'
+      - name: Preparar la publicación (borrador)
         shell: bash
         run: |
-          if git ls-remote --exit-code --tags origin "refs/tags/${VERSION_TAG}" >/dev/null 2>&1; then
-            echo "La etiqueta ${VERSION_TAG} ya existe en GitHub."
-          else
-            git tag "${VERSION_TAG}"
-            git push origin "refs/tags/${VERSION_TAG}"
-          fi
+          gh release create "${VERSION_TAG}" --draft --target "${GITHUB_SHA}" --title "${VERSION_TAG}" --notes "Versión ${VERSION_TAG#v} del programa Control de lotes."
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Construir y publicar el instalador
+      - name: Construir el instalador y subirlo
         run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar la versión
+        shell: bash
+        run: |
+          gh release view "${VERSION_TAG}" --json assets --jq '.assets[].name'
+          gh release edit "${VERSION_TAG}" --draft=false --latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

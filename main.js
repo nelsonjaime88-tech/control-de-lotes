@@ -101,6 +101,17 @@ ipcMain.handle('open-path', async (_e, p) => {
   return true;
 });
 
+// Abrir un documento adjunto: se guarda una copia temporal y se abre con su programa
+ipcMain.handle('open-temp', async (_e, { filename, data }) => {
+  const safe = String(filename || 'documento').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'documento';
+  const dir = path.join(app.getPath('temp'), 'control-de-lotes');
+  await fs.promises.mkdir(dir, { recursive: true });
+  const p = path.join(dir, Date.now() + '-' + safe);
+  await fs.promises.writeFile(p, Buffer.from(data));
+  const err = await shell.openPath(p);
+  return !err;
+});
+
 ipcMain.handle('app-version', () => app.getVersion());
 
 // ---------- Actualizaciones automáticas (GitHub Releases) ----------

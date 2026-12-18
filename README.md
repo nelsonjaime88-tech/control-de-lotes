@@ -20,6 +20,18 @@ Los números de recibo también los asigna la base de datos, así que nunca se r
 
 ---
 
+## Si olvidaste la contraseña del administrador
+
+Desde la versión 1.1, usa **"Olvidé mi contraseña"** en la pantalla de entrada, o pide a otro administrador que te ponga una nueva. Si eres el único administrador y el correo no llega, ejecuta esto en Supabase › SQL Editor, con tu correo y una contraseña nueva de al menos 8 caracteres:
+
+```sql
+update auth.users
+set encrypted_password = extensions.crypt('TuNuevaClave2026', extensions.gen_salt('bf')), updated_at = now()
+where email = 'tu-correo@ejemplo.com';
+```
+
+Luego borra esa consulta del SQL Editor. Para no depender de una sola persona, mantén **al menos dos administradores** activos.
+
 ## Paso 1 · Crear la base de datos (una sola vez)
 
 1. Entra a <https://supabase.com>, crea una cuenta y luego un proyecto nuevo (**New project**). Anota la contraseña de la base de datos en un lugar seguro.
@@ -65,6 +77,41 @@ Los números de recibo también los asigna la base de datos, así que nunca se r
 Se cargan lotes, polígonos, clientes, pagos, números de recibo y configuración. La imagen del plano no va dentro del respaldo: por eso se sube primero. Si el respaldo trae los lotes de ejemplo, quítalos con **Quitar datos de ejemplo** antes de empezar a trabajar.
 
 ---
+
+## Versión 1.1: qué trae y cómo actualizar
+
+**Novedades**
+
+- **Contraseñas:**
+  - "Olvidé mi contraseña", con un código que llega por correo.
+  - "Cambiar contraseña", junto al nombre de cada usuario.
+  - El administrador puede poner una contraseña nueva a otro usuario.
+- **Anular recibos:** el recibo conserva su número y queda marcado "ANULADO", con motivo, fecha y quién lo anuló. Solo los administradores pueden hacerlo. Los pagos ya no se borran ni se modifican.
+- **Bitácora de cambios** (Configuración › Bitácora): quién creó, cambió o anuló cada pago, lote, cliente o documento.
+- **Forma de pago:** efectivo, transferencia, depósito, cheque o tarjeta, con banco y referencia. En Cobros hay un **corte de caja** por día y por cajero, en PDF para firmar.
+- **WhatsApp:** botón en cada lote, en la ficha del cliente y en la lista "Para contactar hoy", con el mensaje ya escrito. Los textos se editan en Configuración.
+- **Clientes:** pestaña con la ficha de cada cliente (DUI, NIT, dirección, beneficiario), sus lotes, su saldo y sus documentos.
+- **Documentos adjuntos** por lote y por cliente: DUI escaneado, contrato firmado, comprobantes…
+- **Antigüedad de saldos** (1–30, 31–60, 61–90 y más de 90 días) y **proyección de cobros** de los próximos 12 meses.
+- **Reporte contable en Excel:** resumen mensual con capital e interés de las cuotas, recargos y formas de pago; detalle de recibos; antigüedad de saldos y saldos por cobrar.
+- **DTE:** cada recibo trae "Copiar datos para Easyfact" y un espacio para anotar el número de control y el código de generación. En Cobros aparecen los pagos sin DTE y se exportan en Excel.
+- La **prima**, la **reserva** y el **pago al contado** ahora se registran como pagos con su recibo, como las cuotas. La reserva pagada se abona a la prima o al precio.
+
+**Cómo actualizar (en este orden)**
+
+1. **Base de datos:** en Supabase abre **SQL Editor › New query**, pega todo el archivo `supabase/migracion-1.1.sql` y pulsa **Run**. Convierte los datos que ya existen sin perder nada, y se puede ejecutar dos veces sin problema.
+   - Si publicas el programa antes de este paso, al abrirlo dirá "Falta actualizar la base de datos".
+2. **Correo para recuperar contraseñas:** en Supabase › **Authentication › Emails › Reset Password**, cambia el contenido por este texto y guarda:
+   ```html
+   <h2>Recuperar contraseña</h2>
+   <p>Tu código para el programa Control de lotes es:</p>
+   <p style="font-size:26px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p>
+   <p>Si no pediste este código, ignora este correo.</p>
+   ```
+   Sin este cambio, el correo trae un enlace en vez del código, y el programa necesita el código. El envío gratuito de Supabase permite pocos correos por hora. Si un correo no llega, un administrador puede poner una contraseña nueva desde Configuración › Usuarios.
+3. **Programa:** sube los archivos nuevos a GitHub (la versión en `package.json` ya dice `1.1.0`) y pulsa **Actions › Publicar versión › Run workflow**.
+
+**Instalación nueva desde cero:** ejecuta primero `supabase/schema.sql` y después `supabase/migracion-1.1.sql`.
 
 ## Publicar una versión nueva (cada vez que haya cambios)
 

@@ -4,6 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('desk', {
   saveFile: (o) => ipcRenderer.invoke('save-file', o),
   openPath: (p) => ipcRenderer.invoke('open-path', p),
+  openTemp: (o) => ipcRenderer.invoke('open-temp', o),
   version: () => ipcRenderer.invoke('app-version'),
   installUpdate: () => ipcRenderer.invoke('update-install'),
   checkUpdate: () => ipcRenderer.invoke('update-check'),

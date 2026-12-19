@@ -32,6 +32,14 @@ where email = 'tu-correo@ejemplo.com';
 
 Luego borra esa consulta del SQL Editor. Para no depender de una sola persona, mantén **al menos dos administradores** activos.
 
+## Versión 1.3 (PREDIUM ERP): cómo actualizar
+
+1. En el programa: **Respaldos › Descargar respaldo**.
+2. En Supabase › SQL Editor ejecuta `supabase/migracion-1.3.sql` (agrega las zonas del plano; no cambia datos).
+3. Sube los archivos a GitHub y pulsa **Actions › Publicar versión › Run workflow**.
+
+El programa cambia de nombre a PREDIUM ERP al actualizarse. Si en el escritorio queda también el acceso directo antiguo "Control de lotes", bórralo.
+
 ## Versión 1.2: qué trae y cómo actualizar
 
 **Qué trae:** interfaz nueva con menú lateral por módulos (Inicio, Plano, Lotes, Clientes, Reservaciones, Ventas, Financiamientos, Cobros, Cuentas por cobrar, Vencimientos, Morosidad, Reportes, Estadísticas, Importaciones, Configuración, Usuarios, Bitácora y Respaldos), tablero con indicadores, plano a pantalla completa con barra de herramientas, expediente del lote por pestañas, numeración automática, unión de lotes, rehacer, estado “Bloqueado” y el motor de detección nuevo (imágenes, SVG, PDF y DXF). El detalle está en `CHANGELOG.md` y las pruebas en `PRUEBAS-1.2.md`.

@@ -1,7 +1,11 @@
-// Proceso principal del programa "Control de lotes" (Electron)
+// Proceso principal de PREDIUM ERP (Electron)
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
+
+// Los datos locales (sesión y preferencias) siguen en la carpeta de la versión anterior,
+// así el cambio de nombre a PREDIUM ERP no obliga a iniciar sesión de nuevo.
+app.setPath('userData', path.join(app.getPath('appData'), 'Control de lotes'));
 const { autoUpdater } = require('electron-updater');
 
 let win = null;
@@ -21,7 +25,7 @@ function createWindow() {
     height: 920,
     minWidth: 900,
     minHeight: 600,
-    title: 'Control de lotes',
+    title: 'PREDIUM ERP',
     icon: path.join(__dirname, 'build', 'icon.ico'),
     backgroundColor: '#ffffff',
     show: false,

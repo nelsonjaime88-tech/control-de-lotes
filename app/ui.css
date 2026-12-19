@@ -193,3 +193,40 @@ th.so{cursor:pointer;user-select:none}th.so:hover{color:var(--tx)}th.so.asc::aft
 .ftb{max-height:calc(100% - 28px);overflow-y:auto;scrollbar-width:none}
 .legend{left:64px}
 @media (max-height:720px){.ftb .tb,.ftb .seg button{min-height:30px;width:30px}.ftb .sep{margin:2px 3px}.legend{font-size:11.5px;padding:4px 8px}}
+/* ===== 1.3: marca PREDIUM, barras de desplazamiento y zonas ===== */
+.sbh{height:64px;gap:10px}.sbh .logo{flex:none;border-radius:6px}
+.sbh .lt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.sbh .lt b{font-size:16px;letter-spacing:.06em;font-weight:700;color:#fff}.sbh .lt small{font-size:10px;letter-spacing:.2em;color:#5EEAD4;font-weight:600;display:inline}
+.sbh .lt b+small{margin-left:0}.sbh .lt em{font-style:normal;font-size:11.5px;color:#9FB3BD;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px;margin-top:2px}
+.sbh .lt{display:grid;grid-template-columns:auto auto 1fr;align-items:baseline;column-gap:6px}.sbh .lt em{grid-column:1/-1}
+.tblogo{height:28px;max-width:110px;object-fit:contain;border-radius:4px}
+.gbrand{display:flex;align-items:flex-end;gap:10px;margin-bottom:22px}.gbrand span{font:600 15px Inter;letter-spacing:.25em;color:#0F766E;padding-bottom:4px}
+/* barras de desplazamiento discretas */
+*{scrollbar-width:thin;scrollbar-color:rgba(100,116,139,.35) transparent}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(100,116,139,.32);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background-color:rgba(100,116,139,.55)}
+#nav{scrollbar-width:none}#nav::-webkit-scrollbar{display:none}
+#views.plan{overflow:hidden}
+.ftb::-webkit-scrollbar{display:none}
+/* menú más compacto para que quepa sin desplazarse */
+#nav a{height:34px}#nav .ng{padding:12px 10px 4px}
+@media (max-height:900px){#nav a{height:30px;font-size:13px}#nav .ng{padding:8px 10px 2px;font-size:10px}.sbh{height:56px}.sbc{margin:6px 10px 8px;min-height:32px}}
+@media (max-height:740px){#nav a{height:27px}#nav .ng{padding:6px 10px 1px}}
+/* zonas del plano */
+#gf .zone polygon{stroke-width:1.5px}
+.zl{font-family:Inter,sans-serif;font-weight:600;fill:#1F2937;paint-order:stroke;stroke:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+#map.nolabels .zl{display:none}
+.zchoose{background:#F8FAFC;border:1px solid var(--bd);border-radius:10px;padding:12px;margin:8px 0 12px}
+.zchoose h3{margin:0 0 4px}
+.zbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px}.zbtns button{justify-content:flex-start;min-height:34px;font-size:13px}
+.zbtns i,.swb i{width:12px;height:12px;border-radius:3px;display:inline-block;flex:none}
+/* personalización */
+.sw{display:flex;flex-wrap:wrap;gap:8px}.swb{gap:8px}.swb i{width:16px;height:16px;border-radius:50%}
+.swb.on{border-color:var(--pri);box-shadow:0 0 0 2px color-mix(in srgb,var(--pri) 25%,transparent)}
+.logobox{width:160px;height:64px;border:1px dashed var(--bd);border-radius:10px;display:grid;place-items:center;background:#fff;overflow:hidden}.logobox img{max-width:150px;max-height:56px}
+label.btn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--bd);border-radius:8px;background:#fff;font-size:13.5px;font-weight:500;color:var(--tx);cursor:pointer}
+label.btn.dis{opacity:.5;pointer-events:none}
+.chk{display:flex;align-items:center;gap:8px;color:var(--tx)}
+.shell.mini .sbh .lt{display:none}
+@media (max-width:1100px){.shell:not(.wide) .sbh .lt{display:none}}

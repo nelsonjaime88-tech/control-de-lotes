@@ -1,5 +1,29 @@
 # Registro de cambios
 
+## 1.3.0 · PREDIUM ERP · 18/12/2026
+
+### Nuevo nombre
+- El programa se llama ahora **PREDIUM ERP**, con su logotipo en el instalador, el ícono, el menú lateral, la pantalla de ingreso y el título de la ventana.
+- La sesión y las preferencias de cada computadora se conservan al actualizar.
+
+### Zonas del plano
+- Cualquier figura del plano que no sea un lote se puede marcar como **calle**, **acera o pasaje**, **zona verde**, **área comunal**, **zona de protección** u **otra área**, con nombre y área en m².
+- Cada zona tiene su color y muestra su nombre sobre el plano. En las calles el nombre se escribe a lo largo.
+- Se pueden marcar al seleccionar una figura, al dibujar una nueva o, durante la detección, con la opción "Incorporar como".
+- La leyenda, la tarjeta flotante y "Sin asignar" distinguen zonas de lotes. La numeración automática ignora las zonas, y un lote no se puede unir con una zona.
+- Estadísticas y Configuración › Proyecto muestran la **distribución del terreno**: lotes, calles, zonas verdes, etc., en m², v² y porcentaje. Se usan solo las áreas escritas; no se calculan desde la imagen.
+- Requiere `migracion-1.3.sql`, que agrega tres columnas sin tocar los datos.
+
+### Personalización (Configuración › Personalización)
+- Nombre del proyecto, que se ve en la barra superior y en el menú, y ubicación.
+- Logotipo de la empresa, que se ve en la barra superior y, si se desea, en los recibos PDF.
+- Color principal (7 opciones) y color del menú lateral (5 opciones), iguales en todas las computadoras.
+
+### Barras de desplazamiento
+- El menú lateral ya no muestra barra y cabe completo en pantallas de 900 px de alto o menos.
+- El plano ya no tiene barras de desplazamiento.
+- En el resto del programa, las barras son delgadas y discretas.
+
 ## 1.2.0 · 18/12/2026
 
 ### Motor de detección de lotes (corregido)

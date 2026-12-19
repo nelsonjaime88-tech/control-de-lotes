@@ -147,6 +147,8 @@ function payToRow(p,lid){const r={id:p.id,lot_id:lid,d:p.d,a:r2(+p.a||0),t:p.t||
 const rowToPay=r=>({id:r.id,d:r.d,a:+r.a,t:r.t,note:r.note||'',rn:r.rn,by:r.by,method:r.method||'efectivo',bank:r.bank||'',ref:r.ref||'',void:!!r.void,void_reason:r.void_reason||'',void_at:r.void_at||null,void_by:r.void_by||null,dte_code:r.dte_code||'',dte_num:r.dte_num||'',dte_date:r.dte_date||'',created_at:r.created_at||null});
 const CLIF=['name','dui','nit','tel','email','address','beneficiary','notes'];
 function cliToRow(c){const r={id:c.id};for(const k of CLIF)r[k]=c[k]==null?'':String(c[k]);if(!r.name.trim())r.name='Sin nombre';return r}
+/* figura sin lote: polígono pendiente o zona (calle, zona verde…) desde la versión 1.3 de la base */
+const freeRow=f=>{const r={id:f.id,pts:f.pts};if((S.cfg.dbv||0)>=13){r.kind=f.kind||null;r.label=f.kind?(f.label||null):null;r.area=f.kind&&f.area!==''&&f.area!=null?+f.area:null}return r};
 const settingsRow=()=>({name:S.name||'Mi proyecto',cfg:S.cfg,plan:S.img&&S.img.path?{path:S.img.path,w:S.img.w,h:S.img.h}:null});
 /* Fotografía de lo último guardado en el servidor, para enviar solo lo que cambió */
 let BASE=null,ATTS=[];
@@ -154,7 +156,7 @@ function snapMaps(){
   const lots=new Map(),pays=new Map(),free=new Map(),clis=new Map(),rows={lot:{},pay:{},cli:{},payLot:{}};
   for(const l of S.lots){const r=lotToRow(l);rows.lot[l.id]=r;lots.set(l.id,JSON.stringify(r));
     for(const p of l.pays||[]){const pr=payToRow(p,l.id);rows.pay[p.id]=pr;rows.payLot[p.id]=l.id;pays.set(p.id,JSON.stringify(pr))}}
-  for(const f of S.free)free.set(f.id,JSON.stringify(f.pts));
+  for(const f of S.free)free.set(f.id,JSON.stringify([f.pts,f.kind||null,f.label||null,f.area===''||f.area==null?null:+f.area]));
   for(const c of S.clients||[]){const r=cliToRow(c);rows.cli[c.id]=r;clis.set(c.id,JSON.stringify(r))}
   return {lots,pays,free,clis,rows,settings:JSON.stringify(settingsRow())};
 }
@@ -165,7 +167,7 @@ async function fetchAll(){
   let clients,atts;
   try{[clients,atts]=await Promise.all([page('clients','*'),page('attachments','*')])}
   catch(e){if(e&&(e.code==='42P01'||e.code==='PGRST205'||/clients|attachments|schema cache/i.test(e.message||'')))throw new Error(DB_OLD);throw e}
-  const [st,lots,pays,free,profs]=await Promise.all([sb.from('settings').select('*').eq('id',1).maybeSingle(),page('lots','*'),page('payments','*'),page('free_polygons','id,pts'),page('profiles','id,email,name,role,active,created_at')]);
+  const [st,lots,pays,free,profs]=await Promise.all([sb.from('settings').select('*').eq('id',1).maybeSingle(),page('lots','*'),page('payments','*'),page('free_polygons','*'),page('profiles','id,email,name,role,active,created_at')]);
   if(st.error)throw st.error;
   return {settings:st.data,lots,pays,free,profs,clients,atts};
 }
@@ -180,7 +182,7 @@ async function applyServer(D){
     if(IMGCACHE.path===s.plan.path)img={src:IMGCACHE.url,w:s.plan.w,h:s.plan.h,path:s.plan.path};
   }
   PROFILES={};for(const p of D.profs)PROFILES[p.id]=p;
-  const o={v:4,ts:Date.now(),sample:false,name:s.name,seq:0,fseq:0,img,lots:L,free:D.free.map(f=>({id:f.id,pts:f.pts})),clients:D.clients.map(c=>{const x={id:c.id};for(const k of CLIF)x[k]=c[k]||'';return x}),cfg:s.cfg||{},rseq:0};
+  const o={v:4,ts:Date.now(),sample:false,name:s.name,seq:0,fseq:0,img,lots:L,free:D.free.map(f=>{const o={id:f.id,pts:f.pts};if(f.kind){o.kind=f.kind;o.label=f.label||'';o.area=f.area==null?'':+f.area}return o}),clients:D.clients.map(c=>{const x={id:c.id};for(const k of CLIF)x[k]=c[k]||'';return x}),cfg:s.cfg||{},rseq:0};
   migrate(o);
   for(const l of o.lots){const m=/^L(\d+)$/.exec(l.id);if(m)o.seq=Math.max(o.seq,+m[1])}
   for(const f of o.free){const m=/^F(\d+)$/.exec(f.id);if(m)o.fseq=Math.max(o.fseq,+m[1])}
@@ -224,7 +226,7 @@ async function doSync(){
     for(const id of dp.upd){const {id:_,...r}=R.pay[id];E(await sb.from('payments').update(r).eq('id',id))}
     for(const c of chunks(dl.del))E(await sb.from('lots').delete().in('id',c));
     for(const c of chunks(dc.del))E(await sb.from('clients').delete().in('id',c));
-    for(const c of chunks(dfr.ins.concat(dfr.upd)))E(await sb.from('free_polygons').upsert(c.map(id=>({id,pts:S.free.find(f=>f.id===id).pts}))));
+    for(const c of chunks(dfr.ins.concat(dfr.upd)))E(await sb.from('free_polygons').upsert(c.map(id=>freeRow(S.free.find(f=>f.id===id)))));
     for(const c of chunks(dfr.del))E(await sb.from('free_polygons').delete().in('id',c));
     takeBase();setSave(PENDING?'Guardando…':'Guardado');
     if(dp.ins.length||dp.upd.length)renderAll();
@@ -836,6 +838,7 @@ function renderReview(){
   <p class="small" style="margin:8px 0">${T} figuras · <b>${A} aceptadas</b> · ${T-A} rechazadas · ${Fl} con observaciones${pend?` (${pend} sin revisar)`:''}. Nada se guarda hasta que pulses “Incorporar”.</p>
   ${c?`<div class="calc"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>Figura ${idx+1} de ${T}</b><span class="badge ${c.ok?'ok':'no'}">${c.ok?'Aceptada':'Rechazada'}</span></div>
     <ul class="why">${c.why.length?c.why.map(w=>`<li>${esc(w)}</li>`).join(''):'<li>Sin observaciones: parece un lote.</li>'}</ul>
+    ${zonesOK()?`<label style="display:block;margin:6px 0">Incorporar como<select id="ckind"><option value="">Lote</option>${Object.entries(AREAK).map(([k,v])=>`<option value="${k}"${c.kind===k?' selected':''}>${v.t}</option>`).join('')}</select></label>`:''}
     <p class="small" style="margin:4px 0">Confianza: <b>${c.conf!=null?c.conf+' %':'—'}</b>${c.m2?` · Área según el DXF: <b>${c.m2.toLocaleString('es-SV',{maximumFractionDigits:2})} m²</b> (${(c.m2/0.698896).toLocaleString('es-SV',{maximumFractionDigits:2})} v²)`:''}</p>
     <div class="row"><button id="cacc" class="${c.ok?'':'pri'}">Aceptar (A)</button><button id="crej">Rechazar (R)</button><button id="csp">Dividir</button><button id="cvx" ${selVert==null?'disabled':''}>Quitar vértice</button><button id="cdel" class="dang">Borrar figura</button></div></div>`
    :`<p class="calc">Toca una figura para revisarla. Verde = aceptada, gris punteado = rechazada, punto naranja = tiene observaciones sin revisar. Las figuras recortadas por el borde de la imagen no se proponen.</p>`}
@@ -859,7 +862,7 @@ function renderReview(){
   <div class="row sect"><button class="pri" id="rvok" ${A?'':'disabled'}>Incorporar ${A} figura${A===1?'':'s'}</button><button id="rvcancel">Cancelar detección</button></div>
   <p class="small">Las figuras incorporadas quedan como polígonos sin vincular. Después se les asigna su número de lote y bloque uno por uno.</p>`;
   const on=(id,fn)=>{const b=$('#'+id);if(b)b.onclick=fn};
-  if(c){on('cacc',()=>setCand(c.id,true));on('crej',()=>setCand(c.id,false));on('cvx',removeVert);on('csp',()=>{setMode('split');toast('Marca dos puntos de una línea que cruce la figura.')});
+  if(c){const ck=$('#ckind');if(ck)ck.onchange=()=>{c.kind=ck.value||undefined;if(c.kind)setCand(c.id,true);else{drawMap();renderPanel()}};on('cacc',()=>setCand(c.id,true));on('crej',()=>setCand(c.id,false));on('cvx',removeVert);on('csp',()=>{setMode('split');toast('Marca dos puntos de una línea que cruce la figura.')});
     on('cdel',()=>{CAND=CAND.filter(x=>x.id!==c.id);sel=null;drawMap();renderPanel()})}
   on('rvnext',nextFlag);
   on('rvall',()=>{CAND.forEach(x=>{x.ok=!x.why.length||x.why.every(w=>/a mano/.test(w))});drawMap();renderPanel()});
@@ -876,7 +879,7 @@ function renderReview(){
   $('#oview').onchange=e=>{DO.view=e.target.checked};
   on('orun',runDetect);
   const ok=$('#rvok');ok.onclick=()=>{const acc=CAND.filter(x=>x.ok);if(!acc.length)return;RV=false;CAND=[];sel=null;selVert=null;mode='view';
-    commit(()=>{for(const x of acc)S.free.push({id:newFid(),pts:x.pts})});saveUI();
+    commit(()=>{for(const x of acc)S.free.push(x.kind?{id:newFid(),pts:x.pts,kind:x.kind,label:'',area:''}:{id:newFid(),pts:x.pts})});saveUI();
     toast(`${acc.length} polígonos agregados sin vincular. Toca cada uno (punteado) para asignarle su lote.`)};
   const cc=$('#rvcancel');cc.onclick=()=>{if(A&&!cc.dataset.c){cc.dataset.c=1;cc.textContent='¿Descartar la revisión? Toca otra vez';setTimeout(()=>{if(cc.isConnected){cc.textContent='Cancelar detección';delete cc.dataset.c}},3500);return}endReview()};
 }
@@ -1004,7 +1007,7 @@ async function fillNames(root){
 }
 /* ---------- pantalla de entrada ---------- */
 const gate=$('#gate');
-function showGate(html){gate.innerHTML=`<div class="gbox"><div class="brand" style="margin-bottom:18px"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="7" fill="#b8f5d0" stroke="#0b0b0b" stroke-width="2"/><path d="M1 17h32M13 1v32M23 17v16" stroke="#0b0b0b" stroke-width="2"/><rect x="14" y="18" width="8" height="14" fill="#0b0b0b"/></svg><h1 style="font-size:28px">Control de lotes</h1></div>${html}</div>`;gate.hidden=false}
+function showGate(html){gate.innerHTML=`<div class="gbox"><div class="gbrand"><img src="brand-full.png" alt="PREDIUM" height="44"><span>ERP</span></div>${html}</div>`;gate.hidden=false}
 function connScreen(msg){
   const c=connConfig()||{};
   showGate(`<h2>Conectar con la base de datos</h2><p class="small">Pega los datos de tu proyecto de Supabase (Project Settings › API). Solo se piden una vez en esta computadora.</p>
@@ -1186,7 +1189,8 @@ async function pdfReceipt(o){
   const N=o.by?await names([o.by]):{},byName=o.by?((N[o.by]&&N[o.by].name)||'Usuario'):'';
   const p=o.p,doc=new J({unit:'pt',format:[396,612],orientation:'landscape'}),W=612,M=36,C=S.cfg;let y=M+10;
   if(o.void){doc.setTextColor(235,160,160);doc.setFont('helvetica','bold');doc.setFontSize(90);doc.text('ANULADO',W/2,250,{align:'center',angle:18});doc.setTextColor(0)}
-  doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(doc.splitTextToSize(C.empresa||S.name,330)[0],M,y);
+  let LX=M;if(C.logo&&C.logoRcpt!==false){try{const ip=doc.getImageProperties(C.logo),h=34,w=Math.min(110,h*ip.width/ip.height);doc.addImage(C.logo,'PNG',M,y-24,w,h);LX=M+w+10}catch(e){}}
+  doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(doc.splitTextToSize(C.empresa||S.name,330-(LX-M))[0],LX,y);
   doc.setFontSize(13);doc.text('RECIBO DE PAGO',W-M,y,{align:'right'});y+=16;
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(doc.splitTextToSize([C.dir,C.tel].filter(Boolean).join(' · '),330)[0]||'',M,y);
   doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('N.º '+(o.rn?rnum(o.rn):'sin número'),W-M,y,{align:'right'});y+=14;
@@ -1399,7 +1403,7 @@ async function saveWorkbook(wb,filename,label){const buf=await wb.xlsx.writeBuff
 const xdate=s=>{if(!s)return '';const [y,m,d]=String(s).slice(0,10).split('-').map(Number);return new Date(Date.UTC(y,m-1,d))};
 async function xlsDte(mv){
   let X;try{X=await excelJS()}catch(e){toast('No se pudo cargar el generador de Excel.');return}
-  const wb=new X.Workbook();wb.creator='Control de lotes';
+  const wb=new X.Workbook();wb.creator='PREDIUM ERP';
   const rows=mv.filter(counts).map(m=>{const c=cliById(m.l.client_id)||{};const o=rcData(m.ref)||{};return [xdate(m.d),rnum(m.rn),c.name||m.cli,c.dui||m.l.dui,c.nit||'',c.address||'',c.email||'',c.tel||m.l.tel,o.concepto||'',r2(m.a),METH[m.method]||'',m.p.bank,m.p.ref,m.p.dte_num,m.p.dte_code,m.p.dte_date?xdate(m.p.dte_date):'',m.p.dte_num||m.p.dte_code?'Emitido':'Pendiente']});
   const ws=sheet(wb,'Pagos para DTE',['Fecha','Recibo','Cliente','DUI','NIT','Dirección','Correo','Teléfono','Concepto','Monto','Forma de pago','Banco','Referencia','DTE número de control','DTE código de generación','DTE fecha','Estado'],rows,[9]);
   ws.getColumn(1).numFmt='dd/mm/yyyy';ws.getColumn(16).numFmt='dd/mm/yyyy';
@@ -1408,7 +1412,7 @@ async function xlsDte(mv){
 async function xlsAccounting(year){
   let X;try{X=await excelJS()}catch(e){toast('No se pudo cargar el generador de Excel.');return}
   toast('Preparando el reporte…');
-  const wb=new X.Workbook();wb.creator='Control de lotes';
+  const wb=new X.Workbook();wb.creator='PREDIUM ERP';
   const split={};for(const l of S.lots)Object.assign(split,paySplit(l));
   const all=movements().filter(m=>m.d&&m.d.slice(0,4)===year);
   const months=Array.from({length:12},(_,i)=>({k:year+'-'+pad(i+1),prima:0,reserva:0,contado:0,cap:0,int:0,rec:0,tot:0,meth:{}}));
@@ -1635,6 +1639,100 @@ function renderAll(){
 }
 if(redrawId&&!byId(redrawId))redrawId=null;
 
+
+/* =====================================================================
+   1.3 · Zonas del plano (calles, zonas verdes…), personalización y marca
+   ===================================================================== */
+const AREAK={calle:{t:'Calle',p:'Calles',c:'#94A3B8'},acera:{t:'Acera o pasaje',p:'Aceras y pasajes',c:'#C8BFB4'},verde:{t:'Zona verde',p:'Zonas verdes',c:'#16A34A'},comunal:{t:'Área comunal',p:'Áreas comunales',c:'#0EA5E9'},proteccion:{t:'Zona de protección',p:'Zonas de protección',c:'#0D9488'},otro:{t:'Otra área',p:'Otras áreas',c:'#EC4899'}};
+const isZone=f=>!!(f&&f.kind&&AREAK[f.kind]);
+const zonesOK=()=>(S.cfg.dbv||0)>=13;
+const pend=()=>S.free.filter(f=>hasPts(f)&&!isZone(f));
+const zones=()=>S.free.filter(f=>hasPts(f)&&isZone(f));
+const fmtA=v=>(+v||0).toLocaleString('en-US',{maximumFractionDigits:2});
+/* orientación del eje largo de una figura (para escribir el nombre de una calle a lo largo) */
+function axisAngle(P){let mx=0,my=0;for(const p of P){mx+=p[0];my+=p[1]}mx/=P.length;my/=P.length;let a=0,b=0,c=0;for(const p of P){const x=p[0]-mx,y=p[1]-my;a+=x*x;b+=x*y;c+=y*y}let t=0.5*Math.atan2(2*b,a-c)*180/Math.PI;if(t>90)t-=180;if(t<-90)t+=180;return t}
+function styleZones(){
+  gF.querySelectorAll('g[data-id]').forEach(g=>{const f=S.free.find(x=>x.id===g.dataset.id);if(!isZone(f))return;
+    const K=AREAK[f.kind],pg=g.querySelector('polygon');g.classList.add('zone','z-'+f.kind);
+    if(pg){pg.style.fill=K.c;pg.style.fillOpacity=f.kind==='verde'||f.kind==='proteccion'?'.42':'.30';pg.style.stroke=K.c;pg.style.strokeDasharray='none'}
+    const P=px(f.pts),[x,y]=cen(P),mr=minRect(convex(P)),sh=Math.sqrt((mr.area||1)/(mr.aspect||1)),lg=sh*(mr.aspect||1);
+    const txt=f.label||K.t,fs=Math.max(2,Math.min(lsz(P)*0.8,sh*0.42,lg/(txt.length*0.62)));
+    const ang=(mr.aspect||1)>2.2?axisAngle(P):0;
+    const t=document.createElementNS('http://www.w3.org/2000/svg','text');t.setAttribute('x',x);t.setAttribute('y',y);t.setAttribute('font-size',fs.toFixed(2));t.setAttribute('class','zl');
+    t.setAttribute('transform',`rotate(${ang.toFixed(1)} ${x} ${y})`);t.setAttribute('stroke-width',(fs*.22).toFixed(2));t.textContent=txt;g.appendChild(t)});
+}
+/* panel de una figura sin lote: elegir si es un lote o una zona */
+function zonePanel(f){
+  const P=panel,ed=can('plan')&&!RV;
+  if(isZone(f)){
+    const K=AREAK[f.kind],m2=f.area===''||f.area==null?'':+f.area;
+    P.innerHTML=`<div class="ph xh"><div><h2>${esc(f.label||K.t)}</h2><div class="small">${pill(K.c,K.t)}</div></div><button class="ib" id="zx" aria-label="Cerrar">${IC('x')}</button></div>
+      <div class="kv"><div><small>Tipo</small><b>${esc(K.t)}</b></div><div><small>Área</small><b>${m2!==''?fmtA(m2)+' m² · '+fmtA(v2(m2))+' v²':'Sin dato'}</b></div></div>
+      ${ed?`<form id="zform" class="stack" style="display:grid;gap:10px"><label>Tipo de zona<select name="kind">${Object.entries(AREAK).map(([k,v])=>`<option value="${k}"${k===f.kind?' selected':''}>${v.t}</option>`).join('')}</select></label>
+        ${F('Nombre (opcional)','label',f.label||'','text','placeholder="Ej.: Calle principal, Parque 1"')}
+        ${F('Área en m² (según el plano de topografía)','area',m2,'number','step="any" min="0"')}
+        <p class="small" style="margin:0">El área no se calcula desde la imagen: escríbela con el dato del plano de topografía.</p>
+        <div class="row"><button class="pri">Guardar</button></div></form>
+        <hr><div class="row"><button id="zlot">${IC('grid')}Es un lote, no una zona</button><button id="zdel" class="dang">${IC('trash')}Eliminar figura</button></div>`:'<p class="small">Solo un administrador puede modificar las zonas.</p>'}`;
+    $('#zx').onclick=()=>{sel=null;renderAll()};
+    if(ed){$('#zform').onsubmit=e=>{e.preventDefault();const E=e.target.elements,a=E.area.value;commit(()=>{f.kind=E.kind.value;f.label=E.label.value.trim();f.area=a===''?'':Math.max(0,+a)});toast('Zona guardada.')};
+      $('#zlot').onclick=()=>{commit(()=>{f.kind=null;delete f.kind;delete f.label;delete f.area});toast('La figura vuelve a ser un polígono de lote sin vincular.')};
+      $('#zdel').onclick=()=>{if(!confirm('¿Eliminar esta figura del plano? Puedes deshacerlo con Ctrl+Z.'))return;const id=f.id;sel=null;commit(()=>{S.free=S.free.filter(x=>x.id!==id)});toast('Figura eliminada.')}}
+    iconize(P);return;
+  }
+  /* polígono pendiente: se ofrece marcarlo como zona encima de las opciones de vincular */
+  if(!ed)return;
+  const box=document.createElement('section');box.className='zchoose';
+  box.innerHTML=`<h3>¿Qué es esta figura?</h3>${zonesOK()?`<p class="small" style="margin:0 0 8px">Si no es un lote, márcala como zona del proyecto:</p><div class="zbtns">${Object.entries(AREAK).map(([k,v])=>`<button type="button" data-zk="${k}"><i style="background:${v.c}"></i>${v.t}</button>`).join('')}</div>`:'<p class="small">Para marcar calles, zonas verdes y otras áreas, ejecuta primero <b>migracion-1.3.sql</b> en Supabase.</p>'}<p class="small" style="margin:10px 0 0">Si es un lote, vincúlalo abajo con su registro.</p>`;
+  const h=P.querySelector('.ph');(h||P.firstChild)?(h||P.firstChild).after(box):P.prepend(box);
+  box.querySelectorAll('[data-zk]').forEach(b=>b.onclick=()=>{commit(()=>{f.kind=b.dataset.zk;f.label='';f.area=''});toast(AREAK[b.dataset.zk].t+' marcada. Puedes ponerle nombre y área.')});
+}
+/* distribución del terreno: lotes y zonas (solo con áreas escritas, nunca calculadas desde la imagen) */
+function landRows(){
+  const L=S.lots,lotA=L.reduce((a,l)=>a+(+l.area||0),0),rows=[['Lotes',L.length,lotA,'#22C55E',L.filter(l=>!(+l.area)).length]];
+  for(const [k,v] of Object.entries(AREAK)){const Z=zones().filter(f=>f.kind===k);if(Z.length)rows.push([v.p,Z.length,Z.reduce((a,f)=>a+(+f.area||0),0),v.c,Z.filter(f=>!(+f.area)).length])}
+  return rows;
+}
+function landHtml(){
+  const R=landRows(),T=R.reduce((a,r)=>a+r[2],0)||0;
+  return `<table><thead><tr><th>Uso</th><th class="r">Cantidad</th><th class="r">Área m²</th><th class="r">Área v²</th><th class="r">% del total</th></tr></thead><tbody>${R.map(([t,n,a,c,sin])=>`<tr><td>${pill(c,t)}${sin?` <span class="small">(${sin} sin área)</span>`:''}</td><td class="r">${n}</td><td class="r">${fmtA(a)}</td><td class="r">${fmtA(v2(a))}</td><td class="r">${T?(a/T*100).toFixed(1)+' %':'—'}</td></tr>`).join('')}</tbody>
+   <tfoot><tr><td>Total registrado</td><td></td><td class="r">${fmtA(T)}</td><td class="r">${fmtA(v2(T))}</td><td class="r">${T?'100 %':''}</td></tr></tfoot></table>
+   <p class="small" style="margin:6px 0 0">Las áreas se toman de los datos escritos en cada lote o zona; no se calculan desde la imagen del plano.</p>`;
+}
+
+/* ---------- personalización ---------- */
+const PRI={esmeralda:['Esmeralda','#059669','#047857'],azul:['Azul','#2563EB','#1D4ED8'],indigo:['Índigo','#4F46E5','#4338CA'],teal:['Turquesa','#0D9488','#0F766E'],ambar:['Ámbar','#D97706','#B45309'],vino:['Vino','#BE123C','#9F1239'],grafito:['Grafito','#334155','#1E293B']};
+const SIDE={petroleo:['Petróleo','#102A36','#164E50'],noche:['Azul noche','#0F1E3D','#1E3A8A'],grafito:['Grafito','#1F2937','#374151'],bosque:['Bosque','#0B2E22','#14532D'],vino:['Vino','#3B0A1A','#6B1230']};
+function applyBrand(){
+  const C=S.cfg||{},p=PRI[C.uiPri]||PRI.esmeralda,s=SIDE[C.uiSide]||SIDE.petroleo,R=document.documentElement.style;
+  R.setProperty('--pri',p[1]);R.setProperty('--priH',p[2]);R.setProperty('--acc',p[1]);R.setProperty('--side',s[1]);R.setProperty('--sideA',s[2]);
+  const lg=$('#tblogo');if(lg){lg.hidden=!C.logo;if(C.logo)lg.src=C.logo}
+  const sp=$('#sbproj');if(sp)sp.textContent=S.name||'Mi proyecto';
+}
+function resizeLogo(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,320/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/png'))};im.onerror=()=>no(new Error('imagen'));im.src=u})}
+function personalHtml(){
+  const C=S.cfg,adm=can('cfg'),dis=adm?'':'disabled';
+  const sw=(name,set,cur,def)=>`<div class="sw">${Object.entries(set).map(([k,v])=>`<button type="button" class="swb${(cur||def)===k?' on':''}" data-${name}="${k}" title="${v[0]}" ${dis}><i style="background:${v[1]}"></i><span>${v[0]}</span></button>`).join('')}</div>`;
+  return `<h3>Personalización</h3><div class="g2" style="max-width:880px">${F('Nombre del proyecto','pnp',S.name,'text',dis)}${F('Ubicación o descripción (opcional)','ploc',C.ploc||'','text',dis+' placeholder="Ej.: San Miguel, El Salvador"')}</div>
+   <h3 style="margin-top:16px">Logotipo de la empresa</h3><div class="row"><div class="logobox">${C.logo?`<img src="${C.logo}" alt="Logotipo">`:'<span class="small">Sin logotipo</span>'}</div>
+     <label class="btn${adm?'':' dis'}">${IC('upload')}Elegir imagen<input type="file" id="plogo" accept="image/png,image/jpeg,image/webp" hidden ${dis}></label>${C.logo&&adm?`<button type="button" id="plogox">Quitar</button>`:''}</div>
+   <label class="chk" style="margin-top:8px"><input type="checkbox" id="plrc" ${C.logoRcpt===false?'':'checked'} ${dis}> Mostrar el logotipo en los recibos</label>
+   <h3 style="margin-top:16px">Color principal</h3>${sw('pri',PRI,C.uiPri,'esmeralda')}
+   <h3 style="margin-top:16px">Color del menú lateral</h3>${sw('side',SIDE,C.uiSide,'petroleo')}
+   ${adm?'':'<p class="small">Solo un administrador puede cambiar la personalización.</p>'}<p class="small">Los cambios se aplican en todas las computadoras.</p>`;
+}
+function bindPersonal(b){
+  if(!can('cfg'))return;
+  const setC=(k,v)=>{commit(()=>{S.cfg[k]=v});applyBrand();renderCfg()};
+  const pn=b.querySelector('[name=pnp]');if(pn)pn.onchange=()=>{const v=pn.value.trim()||'Mi proyecto';commit(()=>{S.name=v});applyBrand();toast('Nombre del proyecto guardado.')};
+  const pl=b.querySelector('[name=ploc]');if(pl)pl.onchange=()=>setC('ploc',pl.value.trim());
+  const lf=b.querySelector('#plogo');if(lf)lf.onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=await resizeLogo(f);if(d.length>400000){toast('La imagen es demasiado grande. Usa un PNG o JPG más pequeño.');return}setC('logo',d);toast('Logotipo guardado.')}catch(err){toast('No pude leer esa imagen.')}};
+  const lx=b.querySelector('#plogox');if(lx)lx.onclick=()=>setC('logo','');
+  const rc=b.querySelector('#plrc');if(rc)rc.onchange=()=>setC('logoRcpt',rc.checked);
+  b.querySelectorAll('[data-pri]').forEach(x=>x.onclick=()=>setC('uiPri',x.dataset.pri));
+  b.querySelectorAll('[data-side]').forEach(x=>x.onclick=()=>setC('uiSide',x.dataset.side));
+}
+
 /* =====================================================================
    Interfaz 1.2: menú lateral, barra superior, vistas por módulo, tablero,
    herramientas del plano, expediente por pestañas y configuración por pestañas.
@@ -1690,6 +1788,7 @@ function go(v,opt){
   if(!VEL[v])v='inicio';if(VADM.has(v)&&!can('cfg'))v='inicio';
   VIEW=v;UI2.view=v;saveUI2();
   tab=v==='lotes'?'lista':COBV[v]?'cobros':v;
+  $('#views').classList.toggle('plan',v==='plano');
   const el=VEL[v];document.querySelectorAll('#views>.view').forEach(s=>s.hidden=s.id!==el);
   document.querySelectorAll('#nav a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   if(opt&&opt.flt!=null){flt=opt.flt}
@@ -1910,7 +2009,7 @@ function renderInicio(){
   const months=monthsBack(DF.per),mv=movements().filter(m=>counts(m)&&ids.has(m.l.id));
   const byM=months.map(ym=>r2(mv.filter(m=>m.d&&m.d.slice(0,7)===ym).reduce((a,m)=>a+m.a,0)));
   const sales=months.map(ym=>vend.filter(l=>saleDate(l).slice(0,7)===ym));
-  const dist=[...Object.keys(ST).map(k=>[ST[k].t,k==='cuo'?L.filter(l=>l.st==='cuo'&&!calc(l).late).length:n(k),ST[k].c]),['En mora',L.filter(l=>l.st==='cuo'&&calc(l).late).length,LATE],['Sin asignar',DF.mz||DF.st?0:S.free.filter(hasPts).length,'#CBD5E1']].filter(x=>x[1]);
+  const dist=[...Object.keys(ST).map(k=>[ST[k].t,k==='cuo'?L.filter(l=>l.st==='cuo'&&!calc(l).late).length:n(k),ST[k].c]),['En mora',L.filter(l=>l.st==='cuo'&&calc(l).late).length,LATE],['Sin asignar',DF.mz||DF.st?0:pend().length,'#CBD5E1']].filter(x=>x[1]);
   const dt=dist.reduce((a,x)=>a+x[1],0)||1;let ang=0;
   const arcs=dist.map(([t,v,c])=>{const a0=ang,a1=ang+v/dt*Math.PI*2;ang=a1;const big=a1-a0>Math.PI?1:0,R=60,r=38,p=(a,R)=>[70+R*Math.sin(a),70-R*Math.cos(a)];
     if(v/dt>0.9999)return `<circle cx="70" cy="70" r="49" fill="none" stroke="${c}" stroke-width="22"/>`;
@@ -1925,7 +2024,7 @@ function renderInicio(){
     <label>Período de los gráficos<select id="df-per">${[6,12,24].map(p=>`<option value="${p}"${DF.per===p?' selected':''}>Últimos ${p} meses</option>`).join('')}</select></label>
     <label>Manzana${mzSel('df-mz').replace('id="df-mz"','id="df-mz"')}</label>
     <label>Estado<select id="df-st"><option value="">Todos</option>${Object.entries(ST).map(([k,v])=>`<option value="${k}"${DF.st===k?' selected':''}>${v.t}</option>`).join('')}<option value="mora"${DF.st==='mora'?' selected':''}>En mora</option></select></label></div>
-  <div class="kpi5">${K('','grid','Total de lotes',L.length,`${S.free.filter(hasPts).length} polígonos sin asignar`,'lotes|all')}${K('','check','Disponibles',n('disp'),n('bloq')?n('bloq')+' bloqueados':'','lotes|disp')}${K('','bookmark','Reservados',n('res'),'','reservas')}${K('','handshake','Vendidos',vend.length,`${n('cont')} contado · ${n('cuo')} crédito`,'ventas')}${K('','pie','Comercialización',pct+' %','de los lotes vendidos','estad')}</div>
+  <div class="kpi5">${K('','grid','Total de lotes',L.length,`${pend().length} polígonos sin asignar`,'lotes|all')}${K('','check','Disponibles',n('disp'),n('bloq')?n('bloq')+' bloqueados':'','lotes|disp')}${K('','bookmark','Reservados',n('res'),'','reservas')}${K('','handshake','Vendidos',vend.length,`${n('cont')} contado · ${n('cuo')} crédito`,'ventas')}${K('','pie','Comercialización',pct+' %','de los lotes vendidos','estad')}</div>
   <div class="kpi5">${K('','tag','Valor del inventario',m$(inv),'precio de todos los lotes','lotes|all')}${K('','trend','Valor vendido',m$(vv),'','ventas')}${K('','wallet','Total cobrado',m$(cob),'pagos vigentes','cobros')}${K('','receipt','Saldo por cobrar',m$(sal),'','cxc')}${K('','alert','Cartera vencida',m$(venc),`${late.length} lote${late.length===1?'':'s'} en mora`,'mora',venc>0)}</div>
   <div class="g3">
     <div class="card"><h3>Distribución de lotes</h3><div class="donut"><svg viewBox="0 0 140 140">${arcs}<text x="70" y="66" text-anchor="middle" style="font:700 20px Inter;fill:#172B4D">${L.length}</text><text x="70" y="84" text-anchor="middle" class="ax">lotes</text></svg><div class="dleg">${dist.map(([t,v,c])=>`<span><i style="background:${c}"></i>${esc(t)} <b>${v}</b></span>`).join('')}</div></div></div>
@@ -1961,6 +2060,7 @@ function renderEstad(){
       <div class="legend" style="position:static;margin-top:10px;box-shadow:none;max-width:none">${['disp','res','cont','cuo','bloq'].map(k=>`<span><i style="background:${ST[k].c}"></i>${ST[k].t}</span>`).join('')}</div></div>
     <div class="card"><h3>Cobros de ${yr} por forma de pago</h3><ul class="lst">${Object.entries(byMeth).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<li style="cursor:default"><span>${esc(METH[k]||k)}</span><span>${m$(v)}</span></li>`).join('')||'<li class="e">Sin cobros este año.</li>'}</ul></div>
   </div>
+  <div class="card" style="margin-bottom:16px"><h3>Distribución del terreno</h3>${landHtml()}</div>
   <div class="card" style="margin-bottom:16px"><h3>Cobros de los últimos 24 meses</h3><div class="chart">${barChart(byM,months.map(mlabel),'#059669',m$)}</div></div>
   <div id="est-t"></div>`;
   dataTable($('#est-t'),{id:'estad',title:'Resumen por manzana',rows,key:r=>r.mz,onRow:mz=>go('lotes',{mz:mz==='Sin manzana'?'':mz,flt:'all'}),
@@ -1997,11 +2097,13 @@ for(const id of ['doimp','wipe'])$('#'+id).addEventListener('click',async e=>{co
   b.dataset.bk=1;b.click();setTimeout(()=>{delete b.dataset.bk},5000)},true);
 
 /* ---------- Configuración por pestañas ---------- */
-const CFGT=[['general','General'],['empresa','Empresa'],['proyecto','Proyecto'],['fin','Parámetros financieros'],['mora','Recargos por mora'],['wa','WhatsApp'],['recibos','Recibos'],['usr','Usuarios y permisos'],['seg','Seguridad'],['bk','Respaldos']];
+const CFGT=[['general','General'],['personal','Personalización'],['empresa','Empresa'],['proyecto','Proyecto'],['fin','Parámetros financieros'],['mora','Recargos por mora'],['wa','WhatsApp'],['recibos','Recibos'],['usr','Usuarios y permisos'],['seg','Seguridad'],['bk','Respaldos']];
 let CFGTAB=UI2.cfgtab||'general';
 const _rcfg=renderCfg;
+let CFGSEQ=0;
 renderCfg=async function(){
-  await _rcfg();
+  /* si se piden dos redibujos seguidos, solo el último completa la vista (evita secciones duplicadas) */
+  const tok=++CFGSEQ;await _rcfg();if(tok!==CFGSEQ)return;
   const b=$('#cfgbody');if(!b)return;
   /* usuarios y bitácora pasan a sus propias vistas */
   const uh=[...b.querySelectorAll('h3')].find(h=>/Usuarios y permisos/.test(h.textContent));
@@ -2016,8 +2118,10 @@ renderCfg=async function(){
     f.addEventListener('submit',()=>{const E=f.elements,o={};for(const k of ['defRate','defN','defPrimaPct','defRes']){const v=E[k]&&E[k].value;o[k]=v===''||v==null?'':+v}Object.assign(S.cfg,o)},true)}
   const extra=(k,h)=>{const d=document.createElement('div');d.dataset.ct=k;d.innerHTML=h;b.appendChild(d)};
   extra('general',`<h3>General</h3><div class="kv" style="max-width:640px"><div><small>Versión del programa</small><b>${esc(APPV||'—')}</b></div><div><small>Base de datos</small><b>${S.cfg.dbv>=12?'Actualizada (1.2)':S.cfg.dbv>=11?'Versión 1.1 · falta migracion-1.2.sql':'Versión 1.0'}</b></div><div><small>Tu rol</small><b>${esc(ROLES[ROLE])}</b></div><div><small>Usuarios</small><b>${Object.keys(PROFILES||{}).length}</b></div></div><div class="row"><button id="cg-upd">${IC('refresh')}Buscar actualizaciones</button></div>`);
-  extra('proyecto',`<h3>Proyecto</h3><div style="max-width:420px">${F('Nombre del proyecto','pn2',S.name,'text',adm?'':'disabled')}</div><div class="kv" style="max-width:640px;margin-top:12px"><div><small>Lotes registrados</small><b>${S.lots.length}</b></div><div><small>Manzanas</small><b>${mzList().length}</b></div><div><small>Polígonos sin asignar</small><b>${S.free.filter(hasPts).length}</b></div><div><small>Plano</small><b>${S.img?S.img.w+' × '+S.img.h+' px':'Sin plano'}</b></div></div>
+  extra('proyecto',`<h3>Proyecto</h3><div style="max-width:420px">${F('Nombre del proyecto','pn2',S.name,'text',adm?'':'disabled')}</div><div class="kv" style="max-width:640px;margin-top:12px"><div><small>Lotes registrados</small><b>${S.lots.length}</b></div><div><small>Manzanas</small><b>${mzList().length}</b></div><div><small>Polígonos sin asignar</small><b>${pend().length}</b></div><div><small>Plano</small><b>${S.img?S.img.w+' × '+S.img.h+' px':'Sin plano'}</b></div></div>
     ${S.lots.some(l=>l.demo)&&adm?`<div class="card danger" style="margin-top:12px"><b>Datos de ejemplo</b><p class="small">${S.lots.filter(l=>l.demo).length} lotes tienen datos inventados para pruebas.</p><button class="dang" id="cg-demo">Quitar datos de ejemplo</button></div>`:''}`);
+  extra('personal',personalHtml());
+  b.querySelector('[data-ct=proyecto]').insertAdjacentHTML('beforeend',`<h3 style="margin-top:16px">Distribución del terreno</h3>${landHtml()}`);
   extra('recibos',`<h3>Recibos</h3><p class="small">Los recibos se numeran solos y en orden (la base de datos impide números repetidos). Usan el nombre, teléfono y dirección de la pestaña <b>Empresa</b>. Un recibo emitido no se borra: si tiene un error, un administrador lo anula con su motivo y queda con el sello “ANULADO”.</p><p class="small">Para la factura electrónica, cada recibo tiene el botón “Copiar datos para Easyfact” y un espacio para anotar el número de control y el código de generación del DTE.</p>`);
   extra('usr',`<h3>Usuarios y permisos</h3><p class="small">Administra las cuentas, sus roles y contraseñas.</p><button id="cg-usr">${IC('shield')}Abrir Usuarios y permisos</button>`);
   const nAdm=Object.values(PROFILES||{}).filter(p=>p.active&&p.role==='admin').length;
@@ -2028,7 +2132,7 @@ renderCfg=async function(){
   const showT=()=>{b.querySelectorAll('[data-ct]').forEach(n=>{const k=n.dataset.ct;n.classList.toggle('xhide',!(k===CFGTAB||(k==='save'&&['empresa','fin','mora','wa'].includes(CFGTAB))))});
     if(f)f.classList.toggle('xhide',!['empresa','fin','mora','wa'].includes(CFGTAB));$('#cfgtabs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',String(x.dataset.ct===CFGTAB)))};
   $('#cfgtabs').querySelectorAll('button').forEach(x=>x.onclick=()=>{CFGTAB=x.dataset.ct;UI2.cfgtab=CFGTAB;saveUI2();showT()});
-  showT();
+  showT();bindPersonal(b);
   const on=(id,fn)=>{const e=$('#'+id);if(e)e.onclick=fn};
   on('cg-upd',()=>$('#pm-upd')&&$('#pm-upd').click());on('cg-usr',()=>go('usuarios'));on('cg-pw',changeMyPassword);on('cg-aud',()=>go('bitacora'));on('cg-bk',()=>downloadBackup());on('cg-bkv',()=>go('respaldos'));on('cg-demo',()=>{$('#demox').click();setTimeout(()=>$('#demox').click(),50)});
   const pn=b.querySelector('[name=pn2]');if(pn)pn.onchange=()=>{const v=pn.value.trim()||'Mi proyecto';commit(()=>{S.name=v})};
@@ -2042,6 +2146,7 @@ renderPanel=function(){
   const show=!!sel||RV||mode==='draw'||mode==='split'||mode==='edit'&&!!sel;
   $('#plano').classList.toggle('nopanel',!show);
   if(!RV&&sel&&byId(sel)&&$('#lf'))recordTabs(byId(sel));
+  if(!RV&&sel&&sel[0]==='F'){const f=S.free.find(x=>x.id===sel);if(f)zonePanel(f)}
   iconize(panel);
 };
 function recordTabs(l){
@@ -2109,11 +2214,12 @@ async function loadHist(l){
 }
 function renderLegend(){
   const n={};let late=0;for(const l of S.lots){if(!hasPts(l))continue;if(l.st==='cuo'&&calc(l).late){late++;continue}n[l.st]=(n[l.st]||0)+1}
-  const it=[...Object.keys(ST).filter(k=>k!=='bloq'||n.bloq).map(k=>[ST[k].t,ST[k].c,n[k]||0]),['En mora',LATE,late],['Sin asignar','#CBD5E1',S.free.filter(hasPts).length]];
+  const zc={};for(const f of zones())zc[f.kind]=(zc[f.kind]||0)+1;
+  const it=[...Object.keys(ST).filter(k=>k!=='bloq'||n.bloq).map(k=>[ST[k].t,ST[k].c,n[k]||0]),['En mora',LATE,late],['Sin asignar','#CBD5E1',pend().length],...Object.keys(zc).map(k=>[AREAK[k].p,AREAK[k].c,zc[k]])];
   $('#legend').innerHTML=it.map(([t,c,v])=>`<span><i style="background:${c}"></i>${t} <b>${v}</b></span>`).join('');
 }
 const _dm=drawMap;
-drawMap=function(){_dm();gL.querySelectorAll('title').forEach(t=>t.remove());fitLabels();gF.querySelectorAll('title').forEach(t=>t.remove());renderLegend();
+drawMap=function(){_dm();gL.querySelectorAll('title').forEach(t=>t.remove());fitLabels();styleZones();gF.querySelectorAll('title').forEach(t=>t.remove());renderLegend();
   $('#map').classList.toggle('nolabels',!!UI2.nolabels);$('#lbl').classList.toggle('on',!UI2.nolabels);
   if(NUM.on)drawNumPreview()};
 /* el número se ajusta al ancho real del lote (lotes angostos o diagonales) */
@@ -2122,10 +2228,14 @@ function fitLabels(){gL.querySelectorAll('g[data-id]').forEach(g=>{const l=byId(
   const fs=+t.getAttribute('font-size')||12,nf=Math.max(2,Math.min(fs,sh*0.5,lg/(n*0.62)));if(nf<fs){t.setAttribute('font-size',nf.toFixed(2));t.setAttribute('stroke-width',(nf*.22).toFixed(2))}})}
 const hov=$('#hov');
 $('#map').addEventListener('pointermove',e=>{
-  const g=e.target.closest&&e.target.closest('#gl [data-id]');if(!g||RV||e.buttons){hov.hidden=true;return}
-  const l=byId(g.dataset.id);if(!l){hov.hidden=true;return}
-  const a=+l.area||0,mb=$('#mapbox').getBoundingClientRect();
-  hov.innerHTML=`<b>Lote ${esc(l.num)}</b>${l.mz?` · <span class="k">${esc(l.mz)}</span>`:''}<br><span class="k">Área:</span> ${a?a.toLocaleString('en-US',{maximumFractionDigits:2})+' m² ('+v2(a).toLocaleString('en-US',{maximumFractionDigits:1})+' v²)':'sin dato'}<br><span class="k">Precio:</span> ${l.price!==''&&l.price!=null?m$(l.price):'sin dato'}<br><span class="k">Estado:</span> ${esc(stText(l))}`;
+  const g=e.target.closest&&e.target.closest('#gl [data-id]'),zg=!g&&e.target.closest&&e.target.closest('#gf [data-id]');
+  const zf=zg&&S.free.find(x=>x.id===zg.dataset.id);
+  if(RV||e.buttons||(!g&&!isZone(zf))){hov.hidden=true;return}
+  const mb=$('#mapbox').getBoundingClientRect();
+  if(!g){const K=AREAK[zf.kind];hov.innerHTML=`<b>${esc(zf.label||K.t)}</b><br><span class="k">Tipo:</span> ${esc(K.t)}<br><span class="k">Área:</span> ${zf.area!==''&&zf.area!=null?fmtA(zf.area)+' m² ('+fmtA(v2(zf.area))+' v²)':'sin dato'}`}
+  else{const l=byId(g.dataset.id);if(!l){hov.hidden=true;return}
+  const a=+l.area||0;
+  hov.innerHTML=`<b>Lote ${esc(l.num)}</b>${l.mz?` · <span class="k">${esc(l.mz)}</span>`:''}<br><span class="k">Área:</span> ${a?a.toLocaleString('en-US',{maximumFractionDigits:2})+' m² ('+v2(a).toLocaleString('en-US',{maximumFractionDigits:1})+' v²)':'sin dato'}<br><span class="k">Precio:</span> ${l.price!==''&&l.price!=null?m$(l.price):'sin dato'}<br><span class="k">Estado:</span> ${esc(stText(l))}`}
   let x=e.clientX-mb.left+14,y=e.clientY-mb.top+14;hov.hidden=false;const w=hov.offsetWidth,h=hov.offsetHeight;if(x+w>mb.width-8)x=e.clientX-mb.left-w-14;if(y+h>mb.height-8)y=e.clientY-mb.top-h-14;
   hov.style.left=x+'px';hov.style.top=y+'px'});
 $('#map').addEventListener('pointerleave',()=>{hov.hidden=true});
@@ -2168,7 +2278,7 @@ function unionPolys(A,B){
 }
 function doMerge(a,b){
   const A=shape(a),B=shape(b);if(!A||!B||!hasPts(A)||!hasPts(B))return;
-  const la=byId(a),lb=byId(b);if(la&&lb){toast('Los dos son lotes con registro. Desvincula uno de los dos polígonos antes de unirlos.',6000);return}
+  const la=byId(a),lb=byId(b);if((la&&isZone(B))||(lb&&isZone(A))){toast('Un lote no se puede unir con una calle o zona.',6000);return}if(la&&lb){toast('Los dos son lotes con registro. Desvincula uno de los dos polígonos antes de unirlos.',6000);return}
   const u=unionPolys(px(A.pts),px(B.pts));if(!u||u.length<3){toast('Esas figuras no son contiguas: solo se pueden unir lotes que comparten un lado.',6000);return}
   const nu=u.map(p=>[r6(p[0]/IW()),r6(p[1]/IH())]);
   commit(()=>{const keep=la?byId(a):lb?byId(b):S.free.find(f=>f.id===a);const drop=keep.id===a?b:a;keep.pts=nu;S.free=S.free.filter(f=>f.id!==drop)});
@@ -2180,7 +2290,7 @@ window.__det&&(window.__det.union=(...x)=>unionPolys(...x));
 const NUM={on:false,ids:[],order:'lr',prefix:'',start:1,digits:3,mz:'',scope:'free',path:[],pick:false};
 $('#numt').onclick=()=>{if(!can('plan')){toast('Solo un administrador puede numerar lotes.');return}if(RV){toast('Incorpora o cancela primero la detección.');return}openNum()};
 function numTargets(){
-  let L=S.free.filter(hasPts);
+  let L=pend();
   if(NUM.scope==='view')L=L.filter(f=>{const m=cen(px(f.pts));return m[0]>=vb.x&&m[1]>=vb.y&&m[0]<=vb.x+vb.w&&m[1]<=vb.y+vb.h});
   if(NUM.scope==='pick')L=NUM.ids.map(id=>S.free.find(f=>f.id===id)).filter(Boolean);
   return L;
@@ -2209,7 +2319,7 @@ function drawNumPreview(){let g=$('#gnum');if(!g){g=document.createElementNS('ht
 }
 function openNum(){
   NUM.on=true;NUM.ids=[];NUM.path=[];drawNumPreview();
-  const nf=S.free.filter(hasPts).length;
+  const nf=pend().length;
   $('#mbody').innerHTML=`<h2>Numerar lotes</h2><p class="small">Asigna número y manzana a los polígonos <b>sin vincular</b> (${nf}). Se crea un registro “Disponible” por cada uno. Puedes revisar la vista previa en el plano antes de confirmar.</p>
   <form id="nf" autocomplete="off"><div class="g2" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
     <label>Qué polígonos<select name="scope"><option value="free">Todos los sin vincular</option><option value="view">Solo los que se ven en pantalla</option><option value="pick">Los que marque con clic (en ese orden)</option></select></label>
@@ -2237,7 +2347,7 @@ function openNum(){
     NUM.on=false;drawNumPreview();closeModal();toast(`${pl.length} lotes creados en la manzana ${NUM.mz}. Completa precio y área desde la lista o el expediente.`,7000);NUM.start+=pl.length};
 }
 $('#map').addEventListener('pointerdown',e=>{if(!NUM.on||!NUM.pick)return;e.stopPropagation();e.preventDefault();
-  if(NUM.scope==='pick'){const g=e.target.closest&&e.target.closest('#gf [data-id]');if(g&&!NUM.ids.includes(g.dataset.id))NUM.ids.push(g.dataset.id)}
+  if(NUM.scope==='pick'){const g=e.target.closest&&e.target.closest('#gf [data-id]');if(g&&!NUM.ids.includes(g.dataset.id)&&!isZone(S.free.find(x=>x.id===g.dataset.id)))NUM.ids.push(g.dataset.id)}
   else NUM.path.push(pt(e));
   drawNumPreview()},true);
 $('#fin').addEventListener('click',e=>{if(!$('#fin').dataset.num)return;e.stopImmediatePropagation();delete $('#fin').dataset.num;$('#fin').textContent='Terminar polígono';NUM.pick=false;$('#drawbar').hidden=true;openNumAgain()},true);
@@ -2248,11 +2358,11 @@ const _lf=loadFile;loadFile=function(f){if(VIEW!=='plano')go('plano');return _lf
 /* ---------- arranque de la nueva interfaz ---------- */
 iconize(document);
 const _ra=renderAll;
-renderAll=function(){_ra();buildNav();renderUndo();renderBell();
+renderAll=function(){_ra();applyBrand();buildNav();renderUndo();renderBell();
   const P=can('plan');$('#numt').disabled=RV||!P||!S.img;$('#mrg').disabled=RV||!P||!S.img;
   if(VIEW!=='plano'&&VIEW!=='lotes'&&VIEW!=='clientes'&&!COBV[VIEW]&&VIEW!=='config'&&VIEW!=='usuarios')renderView();
   if(VIEW==='lotes')renderList();
-  document.title=(S.name||'Control de lotes')+' · Control de lotes'};
+  document.title=(S.name||'Mi proyecto')+' · PREDIUM ERP'};
 
 try{go(VIEW)}catch(e){console.warn(e)}
 

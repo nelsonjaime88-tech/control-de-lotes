@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' data: blob: https: wss:; worker-src 'self' blob:">
-<title>Control de lotes</title>
+<title>PREDIUM ERP</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#0b0b0b,#f1f1f1);--mut:light-dark(#5c5c5c,#a3a3a3);--ln:light-dark(#e2e2e2,#2c2c2c);--cd:light-dark(#f5f5f5,#151515);--band:light-dark(#b8f5d0,#101a14);--bink:light-dark(#0b0b0b,#b8f5d0);--acc:light-dark(#0b0b0b,#b8f5d0);--accI:light-dark(#fff,#0b0b0b);--late:#e5484d}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -29,7 +29,7 @@ label{display:block;font-size:13px;color:var(--mut);font-weight:500}label>input,
 <div id="gate"><div class="gbox"><p>Cargando…</p></div></div>
 <div id="app" class="shell">
 <aside id="side" aria-label="Menú principal">
-  <div class="sbh"><svg class="logo" width="28" height="28" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="8" fill="#059669"/><path d="M1 17h32M13 1v32M23 17v16" stroke="#fff" stroke-width="2" opacity=".85"/><rect x="14" y="18" width="8" height="14" fill="#fff"/></svg><span class="lt">Control de lotes</span></div>
+  <div class="sbh"><img class="logo" src="brand-mark-light.png" width="30" height="30" alt=""><span class="lt"><b>PREDIUM</b> <small>ERP</small><em id="sbproj"></em></span></div>
   <nav id="nav"></nav>
   <button id="sbc" class="sbc" type="button" data-tip="Contraer menú"><i data-i="chevl"></i><span class="lt">Contraer menú</span></button>
 </aside>
@@ -37,7 +37,7 @@ label{display:block;font-size:13px;color:var(--mut);font-weight:500}label>input,
 <div id="upd" hidden><div class="wrap"><span></span><button hidden>Reiniciar y actualizar</button></div></div>
 <header id="tb">
   <button id="sbt" class="ib" type="button" data-tip="Mostrar u ocultar el menú" aria-label="Menú"><i data-i="menu"></i></button>
-  <input id="pname" class="pn" aria-label="Nombre del proyecto" value="">
+  <img id="tblogo" class="tblogo" alt="" hidden><input id="pname" class="pn" title="Clic para cambiar el nombre del proyecto" aria-label="Nombre del proyecto" value="">
   <div class="gs"><i data-i="search"></i><input id="q" type="search" placeholder="Buscar lote o cliente" aria-label="Buscar lote o cliente" autocomplete="off"><kbd>Ctrl K</kbd><div id="qres" class="pop" hidden></div></div>
   <span class="sp"></span>
   <div id="save" class="sync">Cargando…</div>

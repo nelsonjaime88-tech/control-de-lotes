@@ -3,11 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' data: blob: https: wss:; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' data: blob: https: wss:; worker-src 'self' blob:">
 <title>Control de lotes</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#0b0b0b,#f1f1f1);--mut:light-dark(#5c5c5c,#a3a3a3);--ln:light-dark(#e2e2e2,#2c2c2c);--cd:light-dark(#f5f5f5,#151515);--band:light-dark(#b8f5d0,#101a14);--bink:light-dark(#0b0b0b,#b8f5d0);--acc:light-dark(#0b0b0b,#b8f5d0);--accI:light-dark(#fff,#0b0b0b);--late:#e5484d}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -28,16 +25,94 @@ label{display:block;font-size:13px;color:var(--mut);font-weight:500}label>input,
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
-<body><style>
+<body>
+<div id="gate"><div class="gbox"><p>Cargando…</p></div></div>
+<div id="app" class="shell">
+<aside id="side" aria-label="Menú principal">
+  <div class="sbh"><svg class="logo" width="28" height="28" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="8" fill="#059669"/><path d="M1 17h32M13 1v32M23 17v16" stroke="#fff" stroke-width="2" opacity=".85"/><rect x="14" y="18" width="8" height="14" fill="#fff"/></svg><span class="lt">Control de lotes</span></div>
+  <nav id="nav"></nav>
+  <button id="sbc" class="sbc" type="button" data-tip="Contraer menú"><i data-i="chevl"></i><span class="lt">Contraer menú</span></button>
+</aside>
+<div class="mc">
+<div id="upd" hidden><div class="wrap"><span></span><button hidden>Reiniciar y actualizar</button></div></div>
+<header id="tb">
+  <button id="sbt" class="ib" type="button" data-tip="Mostrar u ocultar el menú" aria-label="Menú"><i data-i="menu"></i></button>
+  <input id="pname" class="pn" aria-label="Nombre del proyecto" value="">
+  <div class="gs"><i data-i="search"></i><input id="q" type="search" placeholder="Buscar lote o cliente" aria-label="Buscar lote o cliente" autocomplete="off"><kbd>Ctrl K</kbd><div id="qres" class="pop" hidden></div></div>
+  <span class="sp"></span>
+  <div id="save" class="sync">Cargando…</div>
+  <div class="pw"><button id="bell" class="ib" type="button" data-tip="Notificaciones" aria-label="Notificaciones"><i data-i="bell"></i><span id="belln" class="bn" hidden></span></button><div id="notif" class="pop" hidden></div></div>
+  <div class="pw"><button id="prof" class="prof" type="button" aria-label="Mi cuenta"><span class="av" id="av">·</span><span class="pnm" id="profn"></span><i data-i="chev"></i></button><div id="pmenu" class="pop" hidden></div></div>
+  <span id="who" hidden></span>
+</header>
+<div class="samp" id="demob" hidden><div class="wrap"><span><b>Datos de ejemplo:</b> <span id="demon"></span> lotes tienen números, clientes, precios y pagos inventados para probar el sistema. El plano, tus polígonos y tu configuración no se cambiaron.</span><button class="dang" id="demox">Quitar datos de ejemplo</button></div></div>
+<div class="samp" id="samp" hidden><div class="wrap"><span><b>Datos de ejemplo:</b> un residencial ficticio para que pruebes cómo funciona. Al subir tu plano, el ejemplo se borra.</span><button class="pri" id="start">Subir mi plano</button></div></div>
+<div id="views">
+<section class="view" id="v-inicio"></section>
+<main class="view main" id="plano">
+  <div class="mapbox" id="mapbox">
+    <div class="ftb" id="ftb" role="toolbar" aria-label="Herramientas del plano">
+      <div class="seg" role="group" aria-label="Herramienta"><button class="tb" data-m="view" aria-pressed="false" data-tip="Seleccionar y desplazar" aria-label="Seleccionar y desplazar"><i data-i="pointer"></i></button><button class="tb" data-m="edit" aria-pressed="false" data-tip="Editar vértices" aria-label="Editar vértices"><i data-i="vertex"></i></button><button class="tb" data-m="draw" aria-pressed="false" data-tip="Dibujar lote" aria-label="Dibujar lote"><i data-i="pen"></i></button><button class="tb" data-m="split" aria-pressed="false" data-tip="Dividir lote" aria-label="Dividir lote"><i data-i="scissors"></i></button></div>
+      <span class="sep"></span>
+      <button id="zi" class="tb" data-tip="Acercar" aria-label="Acercar" ><i data-i="plus"></i></button><button id="zo" class="tb" data-tip="Alejar" aria-label="Alejar" ><i data-i="minus"></i></button><button id="zf" class="tb" data-tip="Ajustar a la pantalla" aria-label="Ajustar a la pantalla" ><i data-i="fit"></i></button><button id="fs" class="tb" data-tip="Pantalla completa" aria-label="Pantalla completa" ><i data-i="full"></i></button>
+      <span class="sep"></span>
+      <button id="undo" class="tb" data-tip="Deshacer" aria-label="Deshacer" disabled><i data-i="undo"></i></button><button id="redo" class="tb" data-tip="Rehacer" aria-label="Rehacer" disabled><i data-i="redo"></i></button>
+      <span class="sep"></span>
+      <button id="det" class="tb" data-tip="Detectar lotes" aria-label="Detectar lotes" ><i data-i="wand"></i></button><button id="numt" class="tb" data-tip="Numerar lotes" aria-label="Numerar lotes" ><i data-i="hash"></i></button><button id="mrg" class="tb" data-tip="Unir dos lotes" aria-label="Unir dos lotes" ><i data-i="merge"></i></button><button id="up" class="tb" data-tip="Importar plano" aria-label="Importar plano" ><i data-i="upload"></i></button><button id="lbl" class="tb" data-tip="Mostrar u ocultar números" aria-label="Mostrar u ocultar números" ><i data-i="tag"></i></button>
+    </div>
+    <div class="drawbar" id="drawbar" hidden><span id="dmsg"></span><button id="fin">Terminar polígono</button><button id="bk">Quitar punto</button><button id="cx">Listo</button></div>
+    <svg id="map" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 900" aria-label="Plano de lotes"><image id="pimg" x="0" y="0" width="1400" height="900" preserveAspectRatio="none"/><g id="gl"></g><g id="gf"></g><g id="gc"></g><g id="gw"></g><g id="gh"></g><g id="gd"></g></svg>
+    <div class="empty" id="empty" hidden><div><h2>Sube el plano de tu proyecto</h2><p class="small">PNG, JPG, WEBP, SVG, PDF o DXF. También puedes arrastrarlo aquí.</p><button class="pri" id="up2">Elegir archivo</button></div></div>
+    <div class="legend" id="legend"></div>
+    <div class="hov" id="hov" hidden></div>
+  </div>
+  <aside id="panel"></aside>
+</main>
+<section class="view" id="lista">
+  <div class="vh"><div><h1 id="lt">Lotes</h1><p class="sub">Inventario de la lotificación. Haz clic en una fila para abrir el expediente.</p></div><div class="vha" id="lact"></div></div>
+  <div class="chips" id="chips"></div><div id="money" hidden></div><span id="nTot" hidden></span><div id="sbar" hidden></div>
+  <div id="ltab"></div>
+</section>
+<section class="view" id="v-reservas"></section>
+<section class="view" id="v-ventas"></section>
+<section class="view" id="v-financ"></section>
+<section class="view" id="clientes"><div id="clbody"></div></section>
+<section class="view" id="cobros"><div class="vh" id="cobh"></div><div id="cobody"></div></section>
+<section class="view" id="v-estad"></section>
+<section class="view" id="v-import">
+  <div class="vh"><div><h1>Importaciones</h1><p class="sub">Planos y registros desde otros programas.</p></div></div>
+  <div class="cards2">
+    <div class="card"><h3>Plano del proyecto</h3><p class="small">PNG, JPG, WEBP, SVG, PDF (de dibujo o escaneado) o DXF. Los DWG se guardan primero como DXF o PDF.</p><div class="row"><button class="pri" id="impPlan">Importar plano</button><button id="impDet">Detectar lotes</button></div></div>
+    <div class="card"><h3>Registros de lotes desde Excel</h3>
+      <p class="small">Copia la tabla desde Excel (con encabezados) y pégala aquí. Columnas: Lote, Manzana o Bloque, Área, Precio, Estado, Cliente, DUI, Teléfono, Prima, Plazo, Interés, Fecha primera cuota, Notas. Si el lote ya existe se actualizan solo esas columnas.</p>
+      <textarea id="tin" aria-label="Tabla de registros"></textarea>
+      <div class="row"><button id="doin" class="pri">Importar registros</button></div></div>
+  </div>
+</section>
+<section class="view" id="v-config"><div class="vh"><div><h1>Configuración</h1><p class="sub">Parámetros de la empresa, el proyecto, los recibos y la cobranza.</p></div></div><nav class="htabs" id="cfgtabs"></nav><div id="cfgbody" class="card"></div></section>
+<section class="view" id="v-usuarios"><div class="vh"><div><h1>Usuarios y permisos</h1><p class="sub">Quién puede entrar y qué puede hacer.</p></div></div><div id="usrbody" class="card"></div></section>
+<section class="view" id="v-bitacora"><div class="vh"><div><h1>Bitácora</h1><p class="sub">Quién registró, cambió o anuló cada dato, y cuándo.</p></div></div><div id="audbody" class="card"></div></section>
+<section class="view" id="v-respaldos">
+  <div class="vh"><div><h1>Respaldos</h1><p class="sub">Copias de seguridad de todos los datos del proyecto.</p></div></div>
+  <div class="cards2">
+    <div class="card"><h3>Crear respaldo</h3><p class="small">Descarga un archivo con todos los lotes, clientes, pagos, polígonos y la configuración. Guárdalo fuera del programa, por ejemplo cada semana.</p>
+      <div class="row"><button class="pri" id="bkfile">Descargar respaldo</button><button id="cpj">Copiar respaldo</button><button id="cpt">Copiar tabla para Excel</button></div></div>
+    <div class="card danger"><h3><i data-i="lock"></i> Zona protegida</h3><p class="small">Estas acciones reemplazan o borran información. Antes de ejecutarlas, el programa descarga un respaldo automáticamente.</p>
+      <label>Restaurar desde un respaldo<input type="file" id="bkin" accept=".json,.txt"></label>
+      <label style="margin-top:8px">…o pega aquí el texto del respaldo<textarea id="imp"></textarea></label>
+      <div class="row"><button id="doimp">Restaurar respaldo</button><button id="wipe" class="dang">Borrar todo y empezar de cero</button></div></div>
+  </div>
+</section>
+</div>
+</div>
+</div>
+
+<style>
 #gate{position:fixed;inset:0;z-index:30;background:var(--bg);display:grid;place-items:center;padding:20px;overflow:auto}
 .gbox{width:100%;max-width:440px}.gbox h2{font-size:24px;margin:6px 0 10px}.gbox form{margin-top:12px}
 #upd{background:#3b6cf6;color:#fff}#upd .wrap{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding-block:8px;font-size:14px}#upd button{background:#fff;color:#111;border-color:#fff;min-height:36px}
 #who a{color:inherit}
 </style>
-<div id="gate"><div class="gbox"><p>Cargando…</p></div></div>
-<div id="upd" hidden><div class="wrap"><span></span><button hidden>Reiniciar y actualizar</button></div></div>
-
-
 <style>
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding-block:14px}
 .brand{display:flex;align-items:center;gap:10px;flex:1 1 280px}.brand svg{flex:none}
@@ -46,17 +121,6 @@ label{display:block;font-size:13px;color:var(--mut);font-weight:500}label>input,
 .tabs{display:flex;gap:6px}.tabs button[aria-pressed=true]{background:var(--acc);color:var(--accI);border-color:var(--acc)}
 #q{max-width:220px}#save{font-size:13px;color:var(--mut);flex-basis:100%;order:3;margin-top:-6px}
 </style>
-<header class="top wrap">
-  <div class="brand">
-    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="7" fill="#b8f5d0" stroke="#0b0b0b" stroke-width="2"/><path d="M1 17h32M13 1v32M23 17v16" stroke="#0b0b0b" stroke-width="2"/><rect x="14" y="18" width="8" height="14" fill="#0b0b0b"/></svg>
-    <input id="pname" aria-label="Nombre del proyecto" value="">
-  </div>
-  <input id="q" type="search" placeholder="Buscar lote o cliente" aria-label="Buscar lote o cliente">
-  <nav class="tabs"><button data-tab="plano" aria-pressed="true">Plano</button><button data-tab="lista" aria-pressed="false">Lista</button><button data-tab="clientes" aria-pressed="false">Clientes</button><button data-tab="cobros" aria-pressed="false">Cobros</button></nav>
-  <span id="who"></span>
-  <div id="save">Cargando…</div>
-</header>
-
 <style>
 .band{background:var(--band);color:var(--bink)}
 .band .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px 40px;padding-block:22px}
@@ -69,21 +133,7 @@ label{display:block;font-size:13px;color:var(--mut);font-weight:500}label>input,
 .money{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-content:center}
 .money div{border-left:2px solid currentColor;padding-left:12px}.money .num{font-size:clamp(22px,3vw,32px);display:block;margin-top:4px}.money small{font-size:13px;opacity:.8}
 </style>
-<section class="band">
-  <div class="wrap">
-    <div>
-      <div class="tot"><span class="num" id="nTot">0</span><span>lotes registrados</span></div>
-      <div class="sbar" id="sbar"></div>
-      <div class="chips" id="chips"></div>
-    </div>
-    <div class="money" id="money"></div>
-  </div>
-</section>
-
 <style>.samp{background:var(--cd);border-bottom:1px solid var(--ln)}.samp .wrap{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding-block:10px;font-size:14px}</style>
-<div class="samp" id="demob" hidden><div class="wrap"><span><b>Datos de ejemplo:</b> <span id="demon"></span> lotes tienen números, clientes, precios y pagos inventados para probar el sistema. El plano, tus polígonos y tu configuración no se cambiaron.</span><button class="dang" id="demox">Quitar datos de ejemplo</button></div></div>
-<div class="samp" id="samp" hidden><div class="wrap"><span><b>Datos de ejemplo:</b> un residencial ficticio para que pruebes cómo funciona. Al subir tu plano, el ejemplo se borra.</span><button class="pri" id="start">Subir mi plano</button></div></div>
-
 <style>
 .main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding-block:16px}
 @media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
@@ -113,25 +163,12 @@ label{display:block;font-size:13px;color:var(--mut);font-weight:500}label>input,
 #gd line{stroke:#e5484d;stroke-width:3;vector-effect:non-scaling-stroke}
 #gd polygon{fill:#3b6cf6;fill-opacity:.25;stroke:none}#gd circle{fill:#fff;stroke:#111;stroke-width:2;vector-effect:non-scaling-stroke}#gd circle.c0{fill:#3b6cf6}
 .empty{position:absolute;inset:60px 16px 16px;display:grid;place-items:center;text-align:center;border:2px dashed var(--ln);border-radius:12px;background:var(--bg);padding:20px}
-.empty h2{font-size:28px;margin-bottom:8px}.mapbox.over{outline:3px solid #3b6cf6}
+.empty h2{font-size:28px;margin-bottom:8px}
+#detprog{position:absolute;left:50%;top:16px;transform:translateX(-50%);z-index:30;background:#fff;border:1px solid #E2E8F0;border-radius:10px;box-shadow:0 4px 16px rgba(15,23,42,.12);padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:13px;min-width:320px}
+#detprog .dpt{flex:1;white-space:nowrap}#detprog .dpb{width:110px;height:6px;border-radius:3px;background:#E2E8F0;overflow:hidden}#detprog .dpb i{display:block;height:100%;background:#059669;transition:width .15s}
+.diag{font-size:12.5px;color:#475569;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:8px 10px;margin:8px 0;display:grid;gap:4px}.diag .dz{color:#B91C1C}
+.layers{display:grid;gap:2px;max-height:160px;overflow:auto;margin-bottom:6px}.mapbox.over{outline:3px solid #3b6cf6}
 </style>
-<main class="main wrap" id="plano">
-  <div class="mapbox" id="mapbox">
-    <div class="tools">
-      <div class="seg" role="group" aria-label="Herramienta"><button data-m="view" aria-pressed="true">Ver</button><button data-m="edit" aria-pressed="false">Editar</button><button data-m="draw" aria-pressed="false">Dibujar</button><button data-m="split" aria-pressed="false">Dividir</button></div>
-      <button id="det" class="pri">Detectar lotes</button>
-      <button id="up">Subir plano</button>
-      <span class="sp"></span>
-      <button id="undo" disabled>Deshacer</button>
-      <button id="zo" aria-label="Alejar">−</button><button id="zi" aria-label="Acercar">+</button><button id="zf">Ajustar</button>
-    </div>
-    <div class="drawbar" id="drawbar" hidden><span id="dmsg"></span><button id="fin">Terminar polígono</button><button id="bk">Quitar punto</button><button id="cx">Listo</button></div>
-    <svg id="map" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 900" aria-label="Plano de lotes"><image id="pimg" x="0" y="0" width="1400" height="900" preserveAspectRatio="none"/><g id="gl"></g><g id="gf"></g><g id="gc"></g><g id="gw"></g><g id="gh"></g><g id="gd"></g></svg>
-    <div class="empty" id="empty" hidden><div><h2>Sube el plano de tu proyecto</h2><p class="small">Imagen (JPG, PNG) o PDF. También puedes arrastrarlo aquí.</p><button class="pri" id="up2">Elegir archivo</button></div></div>
-  </div>
-  <aside id="panel"></aside>
-</main>
-
 <style>
 #panel{border:1px solid var(--ln);border-radius:14px;padding:16px;align-self:start;background:var(--bg)}
 #panel h2{font-size:28px}#panel h3{font-size:19px;margin-bottom:8px}.ph{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:12px}
@@ -152,18 +189,12 @@ label{display:block;font-size:13px;color:var(--mut);font-weight:500}label>input,
 .chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink)}.sw{display:inline-block;width:22px;height:22px;border-radius:6px;border:1px solid var(--ln);vertical-align:middle}
 .cnt{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--cd);border-radius:10px;padding:8px 12px;margin-top:8px;font-size:14px}
 </style>
-
 <style>
 #lista{padding-block:16px}
 table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;font-size:13px;color:var(--mut);font-weight:500;padding:8px;border-bottom:2px solid var(--ink)}
 td{padding:10px 8px;border-bottom:1px solid var(--ln);vertical-align:top}tbody tr{cursor:pointer}tbody tr:hover{background:var(--cd)}
 td.r,th.r{text-align:right}.lh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px}.lh h2{font-size:28px}
 </style>
-<section class="wrap" id="lista" hidden>
-  <div class="lh"><h2 id="lt">Lotes</h2><span class="small">Toca una fila para verla en el plano.</span></div>
-  <div id="ltab"></div>
-</section>
-
 <style>
 .bk{margin-block:8px 16px;border:1px solid var(--ln);border-radius:14px;padding:4px 16px}
 .bk summary{cursor:pointer;padding:12px 0;font-weight:600}.bk textarea{min-height:90px;font-size:13px}.bk h3{font-size:18px;margin-top:16px}
@@ -193,29 +224,16 @@ tr.on{background:var(--cd)}.bars{display:grid;gap:6px}.bars div{display:grid;gri
 .secnav{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 6px}.secnav a{font-size:14px;color:inherit;border:1px solid var(--ln);border-radius:16px;padding:4px 12px;text-decoration:none}
 .aud{font-size:14px}.aud li{padding:8px 0;border-bottom:1px solid var(--ln);list-style:none}.aud ul{padding:0;margin:0}.aud small{color:var(--mut)}
 </style>
-<section class="wrap" id="clientes" hidden><div id="clbody"></div></section>
-<section class="wrap" id="cobros" hidden><div id="cobody"></div></section>
-<div class="wrap"><details class="bk" id="cfgd"><summary>Configuración: empresa, recargos por mora y usuarios</summary><div id="cfgbody"></div></details></div>
-<div class="wrap"><details class="bk" id="bkd">
-  <summary>Importar registros, respaldo y datos</summary>
-  <h3>Importar registros de lotes</h3>
-  <p class="small">Copia la tabla desde Excel o Google Sheets (con la fila de encabezados) y pégala aquí. Columnas reconocidas: Lote, Manzana o Bloque, Área, Precio, Estado, Cliente, DUI, Teléfono, Prima, Plazo, Interés, Fecha primera cuota, Notas. Si un lote ya existe (mismo número y bloque), se actualizan solo las columnas que traiga la tabla.</p>
-  <textarea id="tin" aria-label="Tabla de registros"></textarea>
-  <div class="row"><button id="doin" class="pri">Importar registros</button></div>
-  <h3>Respaldo</h3>
-  <p class="small">Los cambios se guardan solos en esta página. Aun así, conviene copiar un respaldo de vez en cuando.</p>
-  <div class="row"><button id="cpj">Copiar respaldo</button><button id="cpt">Copiar tabla para Excel</button></div>
-  <label style="margin-top:10px">Restaurar desde un respaldo (pega aquí el texto copiado)<textarea id="imp"></textarea></label>
-  <div class="row" style="margin-bottom:14px"><button id="doimp">Restaurar respaldo</button><button id="wipe" class="dang">Borrar todo y empezar de cero</button></div>
-</details></div>
-
-<input type="file" id="file" accept="image/*,application/pdf,.pdf" hidden>
+<link rel="stylesheet" href="ui.css">
+<input type="file" id="file" accept="image/*,application/pdf,.pdf,.svg,.dxf,.dwg,.webp" hidden>
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="modal" id="modal" hidden><div class="mbox" role="dialog" aria-modal="true" aria-label="Ventana"><div id="mbody"></div></div></div>
 
 <script src="config.js"></script>
 <script src="../node_modules/@supabase/supabase-js/dist/umd/supabase.js"></script>
+<script src="icons.js"></script>
 <script src="detect.js"></script>
+<script src="importers.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

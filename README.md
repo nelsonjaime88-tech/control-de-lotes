@@ -32,6 +32,23 @@ where email = 'tu-correo@ejemplo.com';
 
 Luego borra esa consulta del SQL Editor. Para no depender de una sola persona, mantén **al menos dos administradores** activos.
 
+## Versión 1.2: qué trae y cómo actualizar
+
+**Qué trae:** interfaz nueva con menú lateral por módulos (Inicio, Plano, Lotes, Clientes, Reservaciones, Ventas, Financiamientos, Cobros, Cuentas por cobrar, Vencimientos, Morosidad, Reportes, Estadísticas, Importaciones, Configuración, Usuarios, Bitácora y Respaldos), tablero con indicadores, plano a pantalla completa con barra de herramientas, expediente del lote por pestañas, numeración automática, unión de lotes, rehacer, estado “Bloqueado” y el motor de detección nuevo (imágenes, SVG, PDF y DXF). El detalle está en `CHANGELOG.md` y las pruebas en `PRUEBAS-1.2.md`.
+
+**Cómo actualizar (en este orden):**
+1. En el programa actual: **Respaldos › Descargar respaldo** (o “Copiar respaldo” en la versión 1.1) y guárdalo.
+2. En Supabase › SQL Editor ejecuta `supabase/migracion-1.2.sql`. No borra ni cambia datos: solo agrega el estado “Bloqueado”. Si no la ejecutas, el programa funciona igual pero sin ese estado.
+3. Sube los archivos nuevos a GitHub (la versión en `package.json` ya dice `1.2.0`) y pulsa **Actions › Publicar versión › Run workflow**. Las computadoras se actualizan solas.
+
+## Formatos de plano (desde la versión 1.2)
+
+- **Imágenes PNG, JPG y WEBP:** el programa prueba varios métodos para separar las líneas del fondo (contraste, líneas de color y umbral adaptativo para escaneos) y se queda con el que da más figuras con forma de lote. Funciona con líneas de cualquier color.
+- **SVG, PDF de dibujo y DXF:** se lee la geometría exacta del archivo (líneas, polilíneas, arcos, curvas, bloques). En DXF puedes elegir qué capas contienen los lotes; las capas de cotas y textos se desactivan solas. Si el DXF indica sus unidades, se muestra el área real de cada lote en m² y varas².
+- **PDF escaneado:** se analiza como imagen.
+- **DWG:** no se puede leer directamente porque es un formato cerrado de AutoCAD. Guárdalo como **DXF** o **PDF** desde AutoCAD o desde el visor gratuito **DWG TrueView** de Autodesk.
+- Si la detección no encuentra lotes, el panel de revisión explica el motivo técnico y qué ajuste cambiar.
+
 ## Paso 1 · Crear la base de datos (una sola vez)
 
 1. Entra a <https://supabase.com>, crea una cuenta y luego un proyecto nuevo (**New project**). Anota la contraseña de la base de datos en un lugar seguro.

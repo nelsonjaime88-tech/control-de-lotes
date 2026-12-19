@@ -1708,15 +1708,18 @@ function applyBrand(){
   R.setProperty('--pri',p[1]);R.setProperty('--priH',p[2]);R.setProperty('--acc',p[1]);R.setProperty('--side',s[1]);R.setProperty('--sideA',s[2]);
   const lg=$('#tblogo');if(lg){lg.hidden=!C.logo;if(C.logo)lg.src=C.logo}
   const sp=$('#sbproj');if(sp)sp.textContent=S.name||'Mi proyecto';
+  /* logotipo del proyecto sobre el plano */
+  const ml=$('#maplogo');if(ml){const on=!!C.logo&&C.logoMap!==false&&!!S.img;ml.hidden=!on;if(on){ml.querySelector('img').src=C.logo;ml.querySelector('b').textContent=S.name||'';ml.querySelector('small').textContent=C.ploc||''}}
 }
 function resizeLogo(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,320/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/png'))};im.onerror=()=>no(new Error('imagen'));im.src=u})}
 function personalHtml(){
   const C=S.cfg,adm=can('cfg'),dis=adm?'':'disabled';
-  const sw=(name,set,cur,def)=>`<div class="sw">${Object.entries(set).map(([k,v])=>`<button type="button" class="swb${(cur||def)===k?' on':''}" data-${name}="${k}" title="${v[0]}" ${dis}><i style="background:${v[1]}"></i><span>${v[0]}</span></button>`).join('')}</div>`;
+  const sw=(name,set,cur,def)=>`<div class="swset">${Object.entries(set).map(([k,v])=>`<button type="button" class="swb${(cur||def)===k?' on':''}" data-${name}="${k}" title="${v[0]}" ${dis}><i style="background:${v[1]}"></i><span>${v[0]}</span></button>`).join('')}</div>`;
   return `<h3>Personalización</h3><div class="g2" style="max-width:880px">${F('Nombre del proyecto','pnp',S.name,'text',dis)}${F('Ubicación o descripción (opcional)','ploc',C.ploc||'','text',dis+' placeholder="Ej.: San Miguel, El Salvador"')}</div>
    <h3 style="margin-top:16px">Logotipo de la empresa</h3><div class="row"><div class="logobox">${C.logo?`<img src="${C.logo}" alt="Logotipo">`:'<span class="small">Sin logotipo</span>'}</div>
      <label class="btn${adm?'':' dis'}">${IC('upload')}Elegir imagen<input type="file" id="plogo" accept="image/png,image/jpeg,image/webp" hidden ${dis}></label>${C.logo&&adm?`<button type="button" id="plogox">Quitar</button>`:''}</div>
    <label class="chk" style="margin-top:8px"><input type="checkbox" id="plrc" ${C.logoRcpt===false?'':'checked'} ${dis}> Mostrar el logotipo en los recibos</label>
+   <label class="chk" style="margin-top:6px"><input type="checkbox" id="plmap" ${C.logoMap===false?'':'checked'} ${dis}> Mostrar el logotipo en el plano interactivo</label>
    <h3 style="margin-top:16px">Color principal</h3>${sw('pri',PRI,C.uiPri,'esmeralda')}
    <h3 style="margin-top:16px">Color del menú lateral</h3>${sw('side',SIDE,C.uiSide,'petroleo')}
    ${adm?'':'<p class="small">Solo un administrador puede cambiar la personalización.</p>'}<p class="small">Los cambios se aplican en todas las computadoras.</p>`;
@@ -1729,6 +1732,7 @@ function bindPersonal(b){
   const lf=b.querySelector('#plogo');if(lf)lf.onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=await resizeLogo(f);if(d.length>400000){toast('La imagen es demasiado grande. Usa un PNG o JPG más pequeño.');return}setC('logo',d);toast('Logotipo guardado.')}catch(err){toast('No pude leer esa imagen.')}};
   const lx=b.querySelector('#plogox');if(lx)lx.onclick=()=>setC('logo','');
   const rc=b.querySelector('#plrc');if(rc)rc.onchange=()=>setC('logoRcpt',rc.checked);
+  const rm=b.querySelector('#plmap');if(rm)rm.onchange=()=>setC('logoMap',rm.checked);
   b.querySelectorAll('[data-pri]').forEach(x=>x.onclick=()=>setC('uiPri',x.dataset.pri));
   b.querySelectorAll('[data-side]').forEach(x=>x.onclick=()=>setC('uiSide',x.dataset.side));
 }

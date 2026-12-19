@@ -230,3 +230,14 @@ label.btn.dis{opacity:.5;pointer-events:none}
 .chk{display:flex;align-items:center;gap:8px;color:var(--tx)}
 .shell.mini .sbh .lt{display:none}
 @media (max-width:1100px){.shell:not(.wide) .sbh .lt{display:none}}
+/* muestras de color (la clase .sw antigua era otra cosa) */
+.swset{display:flex;flex-wrap:wrap;gap:8px;width:auto;height:auto}
+.swset .swb{min-height:36px;padding:0 12px 0 10px;white-space:nowrap}
+/* logotipo del proyecto en el plano */
+.maplogo{position:absolute;top:14px;right:14px;z-index:18;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.94);border:1px solid var(--bd);border-radius:12px;box-shadow:var(--sh);padding:8px 14px 8px 10px;max-width:340px;pointer-events:none;transition:opacity .18s ease}
+.maplogo[hidden]{display:none}
+.maplogo img{max-height:54px;max-width:130px;object-fit:contain}
+.maplogo b{display:block;font-size:14px;font-weight:600;line-height:1.25}.maplogo small{display:block;font-size:12px;color:var(--tx2)}
+.maplogo small:empty{display:none}
+#plano:not(.nopanel) .maplogo{opacity:0}
+@media (max-height:720px){.maplogo img{max-height:38px}.maplogo{padding:6px 10px}}

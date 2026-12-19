@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 1.3.1 · 19/12/2026
+- Corregido: en Configuración › Personalización, las muestras de color se veían amontonadas una encima de otra.
+- Nuevo: el logotipo del proyecto aparece en una esquina del plano interactivo, con el nombre del proyecto y su ubicación. Se oculta al abrir el panel de un lote y se puede desactivar en Personalización.
+
 ## 1.3.0 · PREDIUM ERP · 18/12/2026
 
 ### Nuevo nombre

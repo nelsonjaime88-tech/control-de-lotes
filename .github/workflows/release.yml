@@ -55,7 +55,7 @@ jobs:
       - name: Preparar la publicación (borrador)
         shell: bash
         run: |
-          gh release create "${VERSION_TAG}" --draft --target "${GITHUB_SHA}" --title "${VERSION_TAG}" --notes "Versión ${VERSION_TAG#v} del programa Control de lotes."
+          gh release create "${VERSION_TAG}" --draft --target "${GITHUB_SHA}" --title "${VERSION_TAG}" --notes "Versión ${VERSION_TAG#v} de PREDIUM ERP."
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

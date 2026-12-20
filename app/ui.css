@@ -241,3 +241,6 @@ label.btn.dis{opacity:.5;pointer-events:none}
 .maplogo small:empty{display:none}
 #plano:not(.nopanel) .maplogo{opacity:0}
 @media (max-height:720px){.maplogo img{max-height:38px}.maplogo{padding:6px 10px}}
+/* 1.4 */
+.vsum{margin-bottom:8px}.vsum a{color:var(--pri);font-weight:600}
+button.dangbg{background:var(--err);border-color:var(--err);color:#fff}button.dangbg:hover:not(:disabled){background:#B91C1C;border-color:#B91C1C}

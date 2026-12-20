@@ -713,7 +713,7 @@ function renderRecord(l){
       <datalist id="dlcli">${(S.clients||[]).map(x=>`<option value="${esc(cliLabel(x))}">`).join('')}</datalist>
       <div id="cbox" class="small" style="margin-top:6px"></div></div>
     <div data-for="res" class="g2">${F('Reserva acordada ($)','reserva',l.reserva,'number','step="any" min="0"')}${F('Fecha de reserva','rdate',l.rdate,'date')}</div>
-    <div data-for="cont">${F('Fecha de venta','sdate',l.sdate,'date')}</div>
+    <div data-for="cont cuo">${F('Fecha de venta','sdate',l.sdate,'date')}</div>
     <div data-for="cuo"><div class="g2">${F('Prima acordada ($)','prima',l.prima,'number','step="any" min="0"')}${F('Plazo (meses)','n',l.n,'number','step="1" min="1"')}</div>
       <div class="g2" style="margin-top:10px">${F('Interés anual (%)','rate',l.rate||0,'number','step="any" min="0"')}${F('Fecha 1.ª cuota','start',l.start,'date')}</div>
       <div class="calc" id="cprev"></div></div>
@@ -1700,6 +1700,40 @@ function landHtml(){
    <p class="small" style="margin:6px 0 0">Las áreas se toman de los datos escritos en cada lote o zona; no se calculan desde la imagen del plano.</p>`;
 }
 
+/* ---------- numeración de recibos (base 1.4) ---------- */
+async function loadRcNum(){
+  const box=$('#rcnum');if(!box)return;const {data,error}=await sb.rpc('receipt_info');if(!$('#rcnum'))return;
+  if(error){box.textContent='No pude consultar la numeración: '+error.message;return}
+  const adm=can('cfg');
+  box.innerHTML=`<div class="kv" style="max-width:520px"><div><small>Último recibo emitido</small><b>${data.last?rnum(data.last):'Ninguno'}</b></div><div><small>Próximo recibo</small><b>${rnum(data.next)}</b></div></div>
+   ${adm?`<form id="rcf" class="row" style="align-items:flex-end"><label>Número del próximo recibo<input type="number" name="n" min="${data.last+1}" step="1" value="${data.next}" style="width:180px"></label><button class="pri">Aplicar</button></form>
+   <p class="small" style="margin:6px 0 0">Solo puede ser mayor que el último emitido (${data.last||0}), para que nunca haya dos recibos con el mismo número. Úsalo, por ejemplo, para continuar la numeración de tu talonario físico. El cambio queda en la bitácora.</p>`:''}`;
+  const f=$('#rcf');if(f)f.onsubmit=async e=>{e.preventDefault();const n=parseInt(f.elements.n.value,10);
+    if(!(n>data.last)){toast('El número debe ser mayor que '+data.last+'.');return}
+    if(!confirm('El próximo recibo será el '+rnum(n)+'. ¿Continuar?'))return;
+    const r=await sb.rpc('set_next_receipt',{n});if(r.error){toast(r.error.message,7000);return}
+    toast('Listo: el próximo recibo será el '+rnum(n)+'.');loadRcNum()};
+}
+/* ---------- quitar polígonos del plano ---------- */
+function openPolyWipe(){
+  if(!can('plan')){toast('Solo un administrador puede modificar el plano.');return}
+  const nl=S.lots.filter(hasPts).length,np=pend().length,nz=zones().length;
+  $('#mbody').innerHTML=`<h2>Quitar polígonos del plano</h2><p class="small">Elige qué quitar. Los registros de los lotes (número, precio, cliente, pagos y recibos) <b>no se borran</b>.</p>
+   <form id="pwf2" style="display:grid;gap:8px;margin-top:8px">
+    <label class="chk"><input type="checkbox" name="lots" ${nl?'checked':'disabled'}> Polígonos de los ${nl} lotes (los lotes quedan sin ubicación en el plano)</label>
+    <label class="chk"><input type="checkbox" name="pend" ${np?'checked':'disabled'}> ${np} polígonos sin asignar</label>
+    <label class="chk"><input type="checkbox" name="zones" ${nz?'':'disabled'}> ${nz} zonas (calles, zonas verdes y otras áreas)</label>
+    <label class="chk"><input type="checkbox" name="img"> También quitar la imagen del plano</label>
+    <p class="small" style="margin:4px 0 0">Antes se descarga un respaldo automáticamente. Después puedes deshacerlo con Ctrl+Z mientras no cierres el programa.</p>
+    <div class="row" style="margin-top:6px"><span class="sp"></span><button type="button" id="pwx">Cancelar</button><button class="pri dangbg">Quitar</button></div></form>`;
+  $('#modal').hidden=false;$('#pwx').onclick=closeModal;
+  $('#pwf2').onsubmit=async e=>{e.preventDefault();const E=e.target.elements,o={lots:E.lots.checked,pend:E.pend.checked,zones:E.zones.checked,img:E.img.checked};
+    if(!o.lots&&!o.pend&&!o.zones&&!o.img){toast('No elegiste nada para quitar.');return}
+    const ok=await downloadBackup('antes de quitar polígonos');if(!ok){toast('No se guardó el respaldo; no se quitó nada.');return}
+    commit(()=>{if(o.lots)for(const l of S.lots)l.pts=null;S.free=S.free.filter(f=>isZone(f)?!o.zones:!o.pend);if(o.img)S.img=null});
+    sel=null;DET=null;VEC=null;closeModal();renderAll();
+    toast('Polígonos quitados.'+(o.img?' Sube el plano nuevo desde Importar plano.':' Ahora puedes detectar o dibujar los lotes de nuevo.'),7000)};
+}
 /* ---------- personalización ---------- */
 const PRI={esmeralda:['Esmeralda','#059669','#047857'],azul:['Azul','#2563EB','#1D4ED8'],indigo:['Índigo','#4F46E5','#4338CA'],teal:['Turquesa','#0D9488','#0F766E'],ambar:['Ámbar','#D97706','#B45309'],vino:['Vino','#BE123C','#9F1239'],grafito:['Grafito','#334155','#1E293B']};
 const SIDE={petroleo:['Petróleo','#102A36','#164E50'],noche:['Azul noche','#0F1E3D','#1E3A8A'],grafito:['Grafito','#1F2937','#374151'],bosque:['Bosque','#0B2E22','#14532D'],vino:['Vino','#3B0A1A','#6B1230']};
@@ -2089,9 +2123,11 @@ function backupText(){return JSON.stringify(S)}
 async function downloadBackup(reason){const ok=await saveFile(fname('Respaldo '+(S.name||'proyecto')+' '+TODAY+(reason?' '+reason:''))+'.json',backupText(),'el respaldo');if(ok)toast('Respaldo guardado.');return ok}
 function renderAdmin(){
   const adm=can('cfg');for(const id of ['doin','doimp','wipe','bkin'])if($('#'+id))$('#'+id).disabled=!adm;
+  $('#rpoly').disabled=!can('plan')||!(S.img||S.lots.some(hasPts)||S.free.length);
   $('#impPlan').disabled=!can('plan');$('#impDet').disabled=!can('plan')||!S.img;
 }
-$('#impPlan').onclick=()=>{go('plano');pick()};$('#impDet').onclick=()=>{go('plano');runDetect()};
+$('#impPlan').onclick=()=>{go('plano');pick()};
+$('#rpoly').onclick=()=>openPolyWipe();$('#impDet').onclick=()=>{go('plano');runDetect()};
 $('#bkfile').onclick=()=>downloadBackup();
 $('#bkin').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#imp').value=await f.text();e.target.value='';toast('Respaldo cargado. Revisa y pulsa “Restaurar respaldo”.')};
 /* antes de restaurar o borrar, se descarga un respaldo automáticamente */
@@ -2123,10 +2159,11 @@ renderCfg=async function(){
   const extra=(k,h)=>{const d=document.createElement('div');d.dataset.ct=k;d.innerHTML=h;b.appendChild(d)};
   extra('general',`<h3>General</h3><div class="kv" style="max-width:640px"><div><small>Versión del programa</small><b>${esc(APPV||'—')}</b></div><div><small>Base de datos</small><b>${S.cfg.dbv>=12?'Actualizada (1.2)':S.cfg.dbv>=11?'Versión 1.1 · falta migracion-1.2.sql':'Versión 1.0'}</b></div><div><small>Tu rol</small><b>${esc(ROLES[ROLE])}</b></div><div><small>Usuarios</small><b>${Object.keys(PROFILES||{}).length}</b></div></div><div class="row"><button id="cg-upd">${IC('refresh')}Buscar actualizaciones</button></div>`);
   extra('proyecto',`<h3>Proyecto</h3><div style="max-width:420px">${F('Nombre del proyecto','pn2',S.name,'text',adm?'':'disabled')}</div><div class="kv" style="max-width:640px;margin-top:12px"><div><small>Lotes registrados</small><b>${S.lots.length}</b></div><div><small>Manzanas</small><b>${mzList().length}</b></div><div><small>Polígonos sin asignar</small><b>${pend().length}</b></div><div><small>Plano</small><b>${S.img?S.img.w+' × '+S.img.h+' px':'Sin plano'}</b></div></div>
+    ${adm&&S.img?`<div class="card" style="margin-top:12px"><b>Polígonos del plano</b><p class="small">Quita los polígonos para dibujar o detectar el plano de nuevo. Los registros de los lotes, sus clientes y sus pagos se conservan.</p><button id="cg-poly">${IC('eraser')}Quitar polígonos del plano…</button></div>`:''}
     ${S.lots.some(l=>l.demo)&&adm?`<div class="card danger" style="margin-top:12px"><b>Datos de ejemplo</b><p class="small">${S.lots.filter(l=>l.demo).length} lotes tienen datos inventados para pruebas.</p><button class="dang" id="cg-demo">Quitar datos de ejemplo</button></div>`:''}`);
   extra('personal',personalHtml());
   b.querySelector('[data-ct=proyecto]').insertAdjacentHTML('beforeend',`<h3 style="margin-top:16px">Distribución del terreno</h3>${landHtml()}`);
-  extra('recibos',`<h3>Recibos</h3><p class="small">Los recibos se numeran solos y en orden (la base de datos impide números repetidos). Usan el nombre, teléfono y dirección de la pestaña <b>Empresa</b>. Un recibo emitido no se borra: si tiene un error, un administrador lo anula con su motivo y queda con el sello “ANULADO”.</p><p class="small">Para la factura electrónica, cada recibo tiene el botón “Copiar datos para Easyfact” y un espacio para anotar el número de control y el código de generación del DTE.</p>`);
+  extra('recibos',`<h3>Numeración de recibos</h3><div id="rcnum" class="small">${(S.cfg.dbv||0)>=14?'Consultando…':'Para ver y cambiar la numeración, ejecuta primero <b>migracion-1.4.sql</b> en Supabase.'}</div><h3 style="margin-top:16px">Recibos</h3><p class="small">Los recibos se numeran solos y en orden (la base de datos impide números repetidos). Usan el nombre, teléfono y dirección de la pestaña <b>Empresa</b>. Un recibo emitido no se borra: si tiene un error, un administrador lo anula con su motivo y queda con el sello “ANULADO”.</p><p class="small">Para la factura electrónica, cada recibo tiene el botón “Copiar datos para Easyfact” y un espacio para anotar el número de control y el código de generación del DTE.</p>`);
   extra('usr',`<h3>Usuarios y permisos</h3><p class="small">Administra las cuentas, sus roles y contraseñas.</p><button id="cg-usr">${IC('shield')}Abrir Usuarios y permisos</button>`);
   const nAdm=Object.values(PROFILES||{}).filter(p=>p.active&&p.role==='admin').length;
   extra('seg',`<h3>Seguridad</h3><div class="kv" style="max-width:640px"><div><small>Administradores activos</small><b style="color:${nAdm<2?'var(--err)':'inherit'}">${nAdm}</b></div><div><small>Sesión</small><b>${esc((ME_PROFILE&&ME_PROFILE.email)||'')}</b></div></div>${nAdm<2?'<p class="small" style="color:var(--err)">Recomendación: ten al menos dos administradores activos.</p>':''}<p class="small">Los pagos no se pueden borrar ni modificar; solo un administrador puede anularlos con motivo. Cada cambio queda en la bitácora.</p><div class="row"><button id="cg-pw">${IC('key')}Cambiar mi contraseña</button>${adm?`<button id="cg-aud">${IC('history')}Ver bitácora</button>`:''}</div>`);
@@ -2137,6 +2174,8 @@ renderCfg=async function(){
     if(f)f.classList.toggle('xhide',!['empresa','fin','mora','wa'].includes(CFGTAB));$('#cfgtabs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',String(x.dataset.ct===CFGTAB)))};
   $('#cfgtabs').querySelectorAll('button').forEach(x=>x.onclick=()=>{CFGTAB=x.dataset.ct;UI2.cfgtab=CFGTAB;saveUI2();showT()});
   showT();bindPersonal(b);
+  if((S.cfg.dbv||0)>=14)loadRcNum();
+  const qp=$('#cg-poly');if(qp)qp.onclick=openPolyWipe;
   const on=(id,fn)=>{const e=$('#'+id);if(e)e.onclick=fn};
   on('cg-upd',()=>$('#pm-upd')&&$('#pm-upd').click());on('cg-usr',()=>go('usuarios'));on('cg-pw',changeMyPassword);on('cg-aud',()=>go('bitacora'));on('cg-bk',()=>downloadBackup());on('cg-bkv',()=>go('respaldos'));on('cg-demo',()=>{$('#demox').click();setTimeout(()=>$('#demox').click(),50)});
   const pn=b.querySelector('[name=pn2]');if(pn)pn.onchange=()=>{const v=pn.value.trim()||'Mi proyecto';commit(()=>{S.name=v})};
@@ -2158,7 +2197,7 @@ function recordTabs(l){
   const tabs=[['info','Información'],['cliente','Cliente'],['venta','Venta'],['financ','Financiamiento'],['cuotas','Cuotas'],['pagos','Pagos'],['docs','Documentos'],['hist','Historial']];
   const fs=form.querySelector('fieldset');
   for(const n of [...fs.children]){let k='info';const d=n.dataset&&n.dataset.for;
-    if(d==='res cont cuo')k='cliente';else if(d==='res'||d==='cont')k='venta';else if(d==='cuo')k='financ';
+    if(d==='res cont cuo')k='cliente';else if(d==='res'||d==='cont'||d==='cont cuo')k='venta';else if(d==='cuo')k='financ';
     if(n.classList.contains('row')&&n.querySelector('button.pri'))k='save';n.dataset.xt=k}
   const secs=[...P.children].filter(n=>n.tagName==='SECTION'||n.classList.contains('sect'));
   for(const s of secs){const t=(s.querySelector('h3')||{}).textContent||'';s.dataset.xt=/Documentos/.test(t)?'docs':/Polígono/.test(t)?'info':s.id==='ps'||/Pago|Cobro|cuota/i.test(t)||s.querySelector('#pf')?'pagos':'info';if(s.classList.contains('row')&&s.querySelector('#ver'))s.dataset.xt='info'}
@@ -2176,6 +2215,15 @@ function recordTabs(l){
   const lp=(l.pays||[]).filter(live).slice(-1)[0];if(lp)qa.push(['rcp','receipt','Último recibo']);
   if(cl)qa.push(['edit','pen','Editar']);qa.push(['hist','history','Historial']);
   const bar=document.createElement('div');bar.innerHTML=`${kv}<div class="qa" data-xt="info">${qa.map(([k,i,t])=>`<button data-qa="${k}">${IC(i)}${t}</button>`).join('')}</div>`;
+  /* resumen de la venta (contado, crédito o reserva) arriba de sus campos */
+  if(['res','cont','cuo'].includes(l.st)){const cl=cliById(l.client_id),fin=Math.max(0,(+l.price||0)-(+l.prima||0)),sv=document.createElement('div');sv.dataset.xt='venta';sv.className='vsum';
+    const sd=l.st==='res'?l.rdate:saleDate(l);
+    sv.innerHTML=`<div class="kv"><div><small>Tipo</small><b>${l.st==='cuo'?'Venta al crédito':l.st==='cont'?'Venta al contado':'Reserva'}</b></div><div><small>${l.st==='res'?'Fecha de reserva':'Fecha de venta'}</small><b>${sd?fd(sd):'Sin fecha'}</b></div>
+      <div><small>Cliente</small><b>${esc((cl&&cl.name)||l.cli||'Sin cliente')}</b></div><div><small>Precio</small><b>${pm?m$(pm):'—'}</b></div>
+      ${l.st==='cuo'?`<div><small>Prima acordada</small><b>${m$(l.prima)}</b></div><div><small>Monto financiado</small><b>${m$(fin)}</b></div><div><small>Plazo y tasa</small><b>${+l.n||0} meses · ${+l.rate||0} %</b></div><div><small>Cuota mensual</small><b>${m$(r.cuota)}</b></div>`:''}
+      ${l.st!=='res'?`<div><small>Total abonado</small><b>${m$(r.paid)}</b></div><div><small>Saldo</small><b>${m$(r.due)}</b></div>`:''}</div>
+      ${l.st==='cuo'?`<p class="small" style="margin:0 0 8px">Prima, plazo, interés y fecha de la primera cuota se editan en <a href="#" data-gt="financ">Financiamiento</a>.${!l.sdate?' Si la fecha de venta no se escribe, se usa la del primer pago.':''}</p>`:''}`;
+    fs.prepend(sv)}
   const tb=document.createElement('div');tb.className='xtabs';tb.setAttribute('role','tablist');
   tb.innerHTML=tabs.map(([k,t])=>`<button role="tab" data-t="${k}">${t}</button>`).join('');
   (ph||P.firstChild).after(tb);tb.after(...bar.children);
@@ -2195,6 +2243,7 @@ function recordTabs(l){
     if(['venta','financ','cliente'].includes(k)){const has=[...fs.querySelectorAll(`:scope>[data-xt="${k}"]`)].some(n=>!n.hidden);let m=P.querySelector('#xnone');if(!has){if(!m){m=document.createElement('p');m.id='xnone';m.className='small';form.after(m)}m.textContent='No aplica al estado actual del lote. Cambia el estado en “Información” para registrar estos datos.';m.classList.remove('xhide')}else if(m)m.classList.add('xhide')}else{const m=P.querySelector('#xnone');if(m)m.classList.add('xhide')}
   };
   tb.querySelectorAll('button').forEach(b=>b.onclick=()=>show(b.dataset.t));
+  P.querySelectorAll('[data-gt]').forEach(x=>x.onclick=e=>{e.preventDefault();show(x.dataset.gt)});
   const stSel=form.elements.st;
   if(stSel){if(!(S.cfg.dbv>=12)&&l.st!=='bloq'){const o=stSel.querySelector('option[value=bloq]');if(o)o.remove()}
     stSel.addEventListener('change',()=>{const v=stSel.value,E=form.elements,C=S.cfg;

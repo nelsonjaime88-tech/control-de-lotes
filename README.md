@@ -32,6 +32,12 @@ where email = 'tu-correo@ejemplo.com';
 
 Luego borra esa consulta del SQL Editor. Para no depender de una sola persona, mantén **al menos dos administradores** activos.
 
+## Versión 1.4: cómo actualizar
+
+1. En el programa: **Respaldos › Descargar respaldo**.
+2. En Supabase › SQL Editor ejecuta `supabase/migracion-1.4.sql` (numeración de recibos; no cambia datos). Si vienes de la 1.2, ejecuta antes `migracion-1.3.sql`.
+3. Sube los archivos a GitHub, **espera a que termine el Push** y luego pulsa **Actions › Publicar versión › Run workflow**.
+
 ## Versión 1.3 (PREDIUM ERP): cómo actualizar
 
 1. En el programa: **Respaldos › Descargar respaldo**.

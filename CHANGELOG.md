@@ -1,5 +1,14 @@
 # Registro de cambios
 
+## 1.4.0 · 19/12/2026
+
+Incluye también los cambios de la 1.3.1, que no llegó a publicarse.
+
+- **Ventas al crédito en la pestaña Venta:** ya no dice "No aplica". Muestra el resumen de la venta (tipo, fecha, cliente, precio, prima, monto financiado, plazo, tasa, cuota, abonado y saldo) y permite registrar la **fecha de venta** también en créditos. Esa fecha se usa en Ventas y en el tablero.
+- **Numeración de recibos (Configuración › Recibos):** muestra el último recibo emitido y el próximo. Un administrador puede fijar el número del próximo recibo, por ejemplo para continuar un talonario físico. Nunca se permite un número ya usado, y el cambio queda en la bitácora. Requiere `migracion-1.4.sql`.
+- **Quitar polígonos del plano** (Respaldos › Zona protegida, o Configuración › Proyecto): quita de una vez los polígonos de los lotes, los pendientes, las zonas y, si se desea, la imagen. Conserva los registros de lotes, clientes y pagos. Antes se descarga un respaldo, y se puede deshacer con Ctrl+Z.
+- Al restaurar un respaldo, la numeración de recibos solo avanza: ya no puede retroceder.
+
 ## 1.3.1 · 19/12/2026
 - Corregido: en Configuración › Personalización, las muestras de color se veían amontonadas una encima de otra.
 - Nuevo: el logotipo del proyecto aparece en una esquina del plano interactivo, con el nombre del proyecto y su ubicación. Se oculta al abrir el panel de un lote y se puede desactivar en Personalización.

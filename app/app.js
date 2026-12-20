@@ -1007,7 +1007,7 @@ async function fillNames(root){
 }
 /* ---------- pantalla de entrada ---------- */
 const gate=$('#gate');
-function showGate(html){gate.innerHTML=`<div class="gbox"><div class="gbrand"><img src="brand-full.png" alt="PREDIUM" height="44"><span>ERP</span></div>${html}</div>`;gate.hidden=false}
+function showGate(html){const only=/^<p>[^<]*<\/p>$/.test(html);gate.innerHTML=`<div class="gbox${only?' gload':''}"><div class="gbrand"><img src="brand-full.png" alt="PREDIUM" height="44"><span>ERP</span></div>${html}</div>`;gate.hidden=false}
 function connScreen(msg){
   const c=connConfig()||{};
   showGate(`<h2>Conectar con la base de datos</h2><p class="small">Pega los datos de tu proyecto de Supabase (Project Settings › API). Solo se piden una vez en esta computadora.</p>
@@ -1156,7 +1156,7 @@ async function openReceipt(ref,silent){
   const C=S.cfg,p=o.p,canDte=can('pay')&&!o.void&&p.t!=='exo';
   $('#mbody').innerHTML=`<div class="rcpt" id="rcpt" style="position:relative;overflow:hidden">
     ${o.void?'<div style="position:absolute;inset:0;display:grid;place-items:center;pointer-events:none"><span style="font:700 84px Space Grotesk,sans-serif;color:rgba(229,72,77,.28);transform:rotate(-18deg);letter-spacing:6px">ANULADO</span></div>':''}
-    <div class="rh"><div><h2>${esc(C.empresa||S.name)}</h2><div style="font-size:13px;color:#555">${esc([C.dir,C.tel].filter(Boolean).join(' · '))}</div></div><div class="rn">Recibo de pago<b>N.º ${o.rn?rnum(o.rn):'sin número'}</b>Fecha: ${o.d?fd(o.d):'sin fecha'}</div></div>
+    <div class="rh"><div class="rhl">${C.logo&&C.logoRcpt!==false?`<img class="rlogo" src="${C.logo}" alt="">`:''}<div><h2>${esc(C.empresa||S.name)}</h2><div style="font-size:13px;color:#555">${esc([C.dir,C.tel].filter(Boolean).join(' · '))}</div></div></div><div class="rn">Recibo de pago<b>N.º ${o.rn?rnum(o.rn):'sin número'}</b>Fecha: ${o.d?fd(o.d):'sin fecha'}</div></div>
     <div style="color:#555">Recibí de</div><div style="font-weight:600;font-size:18px">${esc(o.cli||'Cliente sin nombre')}</div>${o.dui||o.nit?`<div style="font-size:14px">${o.dui?'DUI '+esc(o.dui):''}${o.dui&&o.nit?' · ':''}${o.nit?'NIT '+esc(o.nit):''}</div>`:''}
     <div class="amt">${m2(o.a)}</div><div style="font-size:13px;color:#555">${letras(o.a)}</div>
     <dl><dt>En concepto de</dt><dd>${esc(o.concepto)}</dd><dt>Forma de pago</dt><dd>${esc(payMethodText(o))}</dd>${o.saldo!=null?`<dt>Saldo pendiente</dt><dd>${m2(o.saldo)}</dd>`:''}${o.note?`<dt>Nota</dt><dd>${esc(o.note)}</dd>`:''}${p.dte_code||p.dte_num?`<dt>Factura electrónica</dt><dd>${esc([p.dte_num,p.dte_code].filter(Boolean).join(' · '))}</dd>`:''}${o.by?`<dt>Registrado por</dt><dd data-by="${esc(o.by)}">…</dd>`:''}${o.void?`<dt style="color:#c00">Anulado</dt><dd style="color:#c00">${esc(o.void_reason)}${p.void_at?' · '+fd(String(p.void_at).slice(0,10)):''}</dd>`:''}</dl>
@@ -1184,18 +1184,28 @@ $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden){e.stopImmediatePropagation();closeModal()}},true);
 async function jsPDFc(){if(!window.jspdf){await loadScript('../node_modules/jspdf/dist/jspdf.umd.min.js')}return window.jspdf.jsPDF}
 const fname=s=>String(s||'').replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ').trim();
+/* Encabezado común de los documentos PDF: logotipo del proyecto, nombre legal completo (hasta 2 líneas),
+   dirección y teléfono a la izquierda; título y datos del documento a la derecha. Devuelve la nueva altura. */
+function pdfHead(doc,W,M,y0,title,right,opt){
+  const C=S.cfg,o=opt||{};let x=M,lh=0;
+  if(C.logo&&C.logoRcpt!==false){try{const ip=doc.getImageProperties(C.logo),h=o.logoH||46,w=Math.min(130,h*ip.width/ip.height);doc.addImage(C.logo,'PNG',M,y0-4,w,h,'logo','FAST');x=M+w+12;lh=h}catch(e){}}
+  const tw=W-M-x-(o.rightW||150);
+  let y=y0+9;doc.setFont('helvetica','bold');let fs=o.fs||14;doc.setFontSize(fs);
+  let nm=doc.splitTextToSize(C.empresa||S.name||'',tw);if(nm.length>2){fs=fs-2;doc.setFontSize(fs);nm=doc.splitTextToSize(C.empresa||S.name||'',tw).slice(0,2)}
+  doc.text(nm,x,y);y+=nm.length*(fs+2);
+  doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(70);
+  const ad=doc.splitTextToSize([C.dir,C.tel?'Tel. '+C.tel:''].filter(Boolean).join(' · '),tw).slice(0,3);if(ad.length){doc.text(ad,x,y);y+=ad.length*10.5}
+  doc.setTextColor(0);
+  let ry=y0+9;doc.setFont('helvetica','bold');doc.setFontSize(o.tfs||13);doc.text(title,W-M,ry,{align:'right'});ry+=16;
+  for(const [t,b,s] of right||[]){doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(s||9.5);doc.text(t,W-M,ry,{align:'right'});ry+=(s||9.5)+4}
+  y=Math.max(y,ry-4,y0-4+lh)+6;doc.setLineWidth(1.2);doc.line(M,y,W-M,y);return y;
+}
 async function pdfReceipt(o){
   let J;try{J=await jsPDFc()}catch(e){toast('No se pudo cargar el generador de PDF.');return}
   const N=o.by?await names([o.by]):{},byName=o.by?((N[o.by]&&N[o.by].name)||'Usuario'):'';
   const p=o.p,doc=new J({unit:'pt',format:[396,612],orientation:'landscape'}),W=612,M=36,C=S.cfg;let y=M+10;
   if(o.void){doc.setTextColor(235,160,160);doc.setFont('helvetica','bold');doc.setFontSize(90);doc.text('ANULADO',W/2,250,{align:'center',angle:18});doc.setTextColor(0)}
-  let LX=M;if(C.logo&&C.logoRcpt!==false){try{const ip=doc.getImageProperties(C.logo),h=34,w=Math.min(110,h*ip.width/ip.height);doc.addImage(C.logo,'PNG',M,y-24,w,h);LX=M+w+10}catch(e){}}
-  doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(doc.splitTextToSize(C.empresa||S.name,330-(LX-M))[0],LX,y);
-  doc.setFontSize(13);doc.text('RECIBO DE PAGO',W-M,y,{align:'right'});y+=16;
-  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(doc.splitTextToSize([C.dir,C.tel].filter(Boolean).join(' · '),330)[0]||'',M,y);
-  doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('N.º '+(o.rn?rnum(o.rn):'sin número'),W-M,y,{align:'right'});y+=14;
-  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text('Fecha: '+(fdr(o.d)||'sin fecha'),W-M,y,{align:'right'});y+=8;
-  doc.setLineWidth(1.2);doc.line(M,y,W-M,y);y+=22;
+  y=pdfHead(doc,W,M,M-6,'RECIBO DE PAGO',[['N.º '+(o.rn?rnum(o.rn):'sin número'),1,12],['Fecha: '+(fdr(o.d)||'sin fecha'),0,10]],{logoH:44})+22;
   const row=(lab,val,opt)=>{doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(90);doc.text(lab,M,y);doc.setTextColor(opt&&opt.red?200:0,0,0);
     doc.setFont('helvetica',opt&&opt.b?'bold':'normal');doc.setFontSize(opt&&opt.s||10.5);const L=doc.splitTextToSize(String(val),W-2*M-110);doc.text(L,M+110,y);doc.setTextColor(0);y+=L.length*((opt&&opt.s||10.5)+3)+5};
   row('Recibí de',(o.cli||'Cliente sin nombre')+(o.dui?'   ·   DUI '+o.dui:'')+(o.nit?'   ·   NIT '+o.nit:''),{b:true});
@@ -1340,8 +1350,7 @@ async function pdfCashCut(list){
   let J;try{J=await jsPDFc()}catch(e){toast('No se pudo cargar el generador de PDF.');return}
   const N=await names(list.map(m=>m.by)),C=S.cfg,who=CUSER?((N[CUSER]&&N[CUSER].name)||'Usuario'):'Todos los cajeros';
   const doc=new J({unit:'pt',format:'letter'}),W=612,H=792,M=40;let y=M+6;
-  const head=()=>{doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text(doc.splitTextToSize(C.empresa||S.name,330)[0],M,y);doc.setFontSize(12);doc.text('CORTE DE CAJA',W-M,y,{align:'right'});y+=15;
-    doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.text('Día: '+fdr(CDAY)+'   ·   Cajero: '+who,M,y);doc.text('Impreso: '+new Date().toLocaleString('es'),W-M,y,{align:'right'});y+=8;doc.setLineWidth(1);doc.line(M,y,W-M,y);y+=18};
+  const head=()=>{y=pdfHead(doc,W,M,y-6,'CORTE DE CAJA',[['Día: '+fdr(CDAY),1,10],['Cajero: '+who,0,9],['Impreso: '+new Date().toLocaleString('es'),0,8.5]],{rightW:170})+18};
   head();
   const cols=[['Recibo',M,'l'],['Lote',M+55,'l'],['Cliente',M+105,'l'],['Tipo',M+255,'l'],['Forma',M+320,'l'],['Cajero',M+395,'l'],['Monto',W-M,'r']];
   const th=()=>{doc.setFont('helvetica','bold');doc.setFontSize(9);cols.forEach(c=>doc.text(c[0],c[1],y,{align:c[2]==='r'?'right':'left'}));y+=4;doc.line(M,y,W-M,y);y+=12;doc.setFont('helvetica','normal')};th();
@@ -1363,8 +1372,7 @@ async function pdfStatement(l){
   let J;try{J=await jsPDFc()}catch(e){toast('No se pudo cargar el generador de PDF.');return}
   const r=calc(l),C=S.cfg,pol=C.lateType!=='none'||r.recGen>0,cl=cliById(l.client_id),am=amort(l,r);
   const doc=new J({unit:'pt',format:'letter'}),W=612,H=792,M=40;let y=M+6;
-  const head=()=>{doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text(doc.splitTextToSize(C.empresa||S.name,340)[0],M,y);doc.setFontSize(12);doc.text('ESTADO DE CUENTA',W-M,y,{align:'right'});y+=14;
-    doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(doc.splitTextToSize([C.dir,C.tel].filter(Boolean).join(' · '),340)[0]||'',M,y);doc.text('Fecha de corte: '+fdr(TODAY),W-M,y,{align:'right'});y+=8;doc.setLineWidth(1);doc.line(M,y,W-M,y);y+=18};
+  const head=()=>{y=pdfHead(doc,W,M,y-6,'ESTADO DE CUENTA',[['Fecha de corte: '+fdr(TODAY),0,9.5],[S.name||'',0,9]])+18};
   head();
   const kv=(pairs)=>{doc.setFontSize(9.5);const cw=(W-2*M)/2;pairs.forEach((p,i)=>{const x=M+(i%2)*cw;doc.setTextColor(90);doc.text(p[0],x,y);doc.setTextColor(0);doc.setFont('helvetica','bold');doc.text(doc.splitTextToSize(String(p[1]||'—'),cw-100)[0],x+95,y);doc.setFont('helvetica','normal');if(i%2)y+=15});if(pairs.length%2)y+=15;y+=6};
   kv([['Cliente',(cl&&cl.name)||l.cli],['DUI',(cl&&cl.dui)||l.dui],['Lote',l.num+(l.mz?' · '+l.mz:'')],['Teléfono',(cl&&cl.tel)||l.tel],['Proyecto',S.name],['Precio',m2(l.price)],['Prima acordada',m2(l.prima)],['Plazo',r.n+' meses'],['Interés anual',(+l.rate||0)+' %'],['Cuota mensual',m2(r.cuota)],['Primera cuota',fdr(l.start)],['Total del plan',m2(r.plan)]]);
@@ -1752,7 +1760,7 @@ function personalHtml(){
   return `<h3>Personalización</h3><div class="g2" style="max-width:880px">${F('Nombre del proyecto','pnp',S.name,'text',dis)}${F('Ubicación o descripción (opcional)','ploc',C.ploc||'','text',dis+' placeholder="Ej.: San Miguel, El Salvador"')}</div>
    <h3 style="margin-top:16px">Logotipo de la empresa</h3><div class="row"><div class="logobox">${C.logo?`<img src="${C.logo}" alt="Logotipo">`:'<span class="small">Sin logotipo</span>'}</div>
      <label class="btn${adm?'':' dis'}">${IC('upload')}Elegir imagen<input type="file" id="plogo" accept="image/png,image/jpeg,image/webp" hidden ${dis}></label>${C.logo&&adm?`<button type="button" id="plogox">Quitar</button>`:''}</div>
-   <label class="chk" style="margin-top:8px"><input type="checkbox" id="plrc" ${C.logoRcpt===false?'':'checked'} ${dis}> Mostrar el logotipo en los recibos</label>
+   <label class="chk" style="margin-top:8px"><input type="checkbox" id="plrc" ${C.logoRcpt===false?'':'checked'} ${dis}> Mostrar el logotipo en los recibos, estados de cuenta y cortes de caja</label>
    <label class="chk" style="margin-top:6px"><input type="checkbox" id="plmap" ${C.logoMap===false?'':'checked'} ${dis}> Mostrar el logotipo en el plano interactivo</label>
    <h3 style="margin-top:16px">Color principal</h3>${sw('pri',PRI,C.uiPri,'esmeralda')}
    <h3 style="margin-top:16px">Color del menú lateral</h3>${sw('side',SIDE,C.uiSide,'petroleo')}

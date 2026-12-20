@@ -244,3 +244,11 @@ label.btn.dis{opacity:.5;pointer-events:none}
 /* 1.4 */
 .vsum{margin-bottom:8px}.vsum a{color:var(--pri);font-weight:600}
 button.dangbg{background:var(--err);border-color:var(--err);color:#fff}button.dangbg:hover:not(:disabled){background:#B91C1C;border-color:#B91C1C}
+/* pantalla de ingreso y de carga: marca centrada */
+#gate .gbrand{justify-content:center}
+#gate .gbox.gload{text-align:center;display:flex;flex-direction:column;align-items:center}
+#gate .gbox.gload p{margin:0;color:var(--tx2)}
+.rcpt .rhl{display:flex;gap:14px;align-items:flex-start}.rcpt .rlogo{max-height:64px;max-width:150px;object-fit:contain;flex:none}
+.rcpt .rh h2{font-size:20px;line-height:1.25}
+.rcpt .rh{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:16px;align-items:flex-start}
+.rcpt .rh .rhl{flex:1;min-width:0}.rcpt .rh .rn{flex:none;text-align:right;white-space:nowrap}

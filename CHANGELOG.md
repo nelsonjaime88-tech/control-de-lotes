@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## 1.4.1 · 20/12/2026
+- **Logotipo del proyecto en los documentos:** recibo (PDF y en pantalla), estado de cuenta / plan de pagos y corte de caja usan el mismo encabezado, con el logotipo, el nombre legal completo en hasta dos líneas (antes se cortaba) y la dirección y el teléfono completos. Se controla con una sola casilla en Configuración › Personalización.
+- Los PDF con logotipo pesan unos 25 KB (la imagen se comprime).
+- La marca PREDIUM queda centrada en las pantallas de ingreso y de carga.
+
 ## 1.4.0 · 19/12/2026
 
 Incluye también los cambios de la 1.3.1, que no llegó a publicarse.

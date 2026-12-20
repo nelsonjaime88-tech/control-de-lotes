@@ -1,5 +1,17 @@
 # Registro de cambios
 
+## 1.5.0 · 20/12/2026
+- **Configuración › Tributación:** define cómo se clasifica cada pago para la factura electrónica.
+  - *Promesa de venta o compraventa a plazos* (predeterminado): la prima, la reserva, el pago de contado y los abonos a capital van como **venta no sujeta** (el terreno no está gravado con IVA). Los intereses de financiamiento, si se cobran, van como venta gravada con IVA 13 % incluido.
+  - *Arrendamiento con promesa de venta*: todo el pago va como venta gravada.
+  - Recargos por mora: gravados (predeterminado) o no sujetos.
+  - Opción para pedir DTE en todos los pagos (predeterminado) o solo en los que tienen monto gravado.
+- El recibo muestra el desglose para el DTE (no sujeto, gravado e IVA incluido).
+- "Copiar datos para Easyfact" incluye el tipo de documento, la condición de la operación, el detalle por línea con su clasificación y los totales.
+- El Excel "Pagos para DTE" agrega las columnas Venta no sujeta, Venta exenta, Venta gravada e IVA 13 % incluido, y el estado "No requiere".
+- Los avisos de pagos sin DTE cuentan solo los pagos que lo requieren.
+- La clasificación se calcula con la configuración vigente: elígela una vez, al empezar a facturar.
+
 ## 1.4.1 · 20/12/2026
 - **Logotipo del proyecto en los documentos:** recibo (PDF y en pantalla), estado de cuenta / plan de pagos y corte de caja usan el mismo encabezado, con el logotipo, el nombre legal completo en hasta dos líneas (antes se cortaba) y la dirección y el teléfono completos. Se controla con una sola casilla en Configuración › Personalización.
 - Los PDF con logotipo pesan unos 25 KB (la imagen se comprime).

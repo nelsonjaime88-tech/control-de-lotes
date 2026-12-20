@@ -252,3 +252,5 @@ button.dangbg{background:var(--err);border-color:var(--err);color:#fff}button.da
 .rcpt .rh h2{font-size:20px;line-height:1.25}
 .rcpt .rh{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:16px;align-items:flex-start}
 .rcpt .rh .rhl{flex:1;min-width:0}.rcpt .rh .rn{flex:none;text-align:right;white-space:nowrap}
+.chk.opt{align-items:flex-start;border:1px solid var(--bd);border-radius:10px;padding:10px 12px;background:#fff;cursor:pointer}
+.chk.opt input{margin-top:3px}.chk.opt:has(input:checked){border-color:var(--pri);background:#F0FDF4}

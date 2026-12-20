@@ -778,7 +778,7 @@ function paySection(l,r){
     <label style="grid-column:1/-1">Nota<input name="note"></label>
     <button class="pri" style="grid-column:1/-1">Registrar pago y emitir recibo</button></form>`:'';
   const pays=(l.pays||[]).slice().sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:(b.rn||0)-(a.rn||0));
-  const list=`<ul class="plist">${pays.map(p=>`<li style="${p.void?'opacity:.6':''}"><b style="${p.void?'text-decoration:line-through':''}">${money(p.a,1)}</b><span>${fd(p.d)} · ${TL[p.t]||'Cuota'}${p.rn?' · N.º '+rnum(p.rn):''} · ${METH[p.method]||'Efectivo'}${p.void?' · <b style="color:var(--late)">ANULADO</b>':(p.t!=='exo'?(p.dte_code||p.dte_num?' · DTE ✓':' · <span title="Sin factura electrónica registrada">sin DTE</span>'):'')}${p.note?' · '+esc(p.note):''}</span>${p.t!=='exo'?`<button data-r="${esc(p.id)}">Recibo</button>`:''}${can('del')&&!p.void?`<button data-v="${esc(p.id)}" class="dang">Anular</button>`:''}</li>`).join('')||'<li class="small">Sin pagos registrados.</li>'}</ul>`;
+  const list=`<ul class="plist">${pays.map(p=>`<li style="${p.void?'opacity:.6':''}"><b style="${p.void?'text-decoration:line-through':''}">${money(p.a,1)}</b><span>${fd(p.d)} · ${TL[p.t]||'Cuota'}${p.rn?' · N.º '+rnum(p.rn):''} · ${METH[p.method]||'Efectivo'}${p.void?' · <b style="color:var(--late)">ANULADO</b>':(p.t!=='exo'?(p.dte_code||p.dte_num?' · DTE ✓':needsDte(l,p)?' · <span title="Sin factura electrónica registrada">sin DTE</span>':''):'')}${p.note?' · '+esc(p.note):''}</span>${p.t!=='exo'?`<button data-r="${esc(p.id)}">Recibo</button>`:''}${can('del')&&!p.void?`<button data-v="${esc(p.id)}" class="dang">Anular</button>`:''}</li>`).join('')||'<li class="small">Sin pagos registrados.</li>'}</ul>`;
   return `<section class="sect"><h3>Pagos</h3>${k}${form}${list}
     <div class="row">${l.st==='cuo'?'<button id="ecta">Estado de cuenta</button>':''}${tel?`<a class="btn" id="wa" href="${esc(waLink(l,r))}" target="_blank" rel="noopener">WhatsApp</a>`:''}</div>
     ${l.st==='cuo'&&(sumT(l,'reserva')>0)?'<p class="small">La reserva pagada se abona a la prima.</p>':''}</section>`;
@@ -1145,10 +1145,43 @@ function rcData(ref){
   return o;
 }
 const payMethodText=o=>(METH[o.method]||'Efectivo')+(o.bank?' · '+o.bank:'')+(o.ref?' · Ref. '+o.ref:'');
+/* ---------- tratamiento tributario de cada pago (para el DTE) ----------
+   Configuración › Tributación:
+   taxMode  'compraventa' (predeterminado): el terreno no está gravado con IVA; el abono a capital,
+            la prima, la reserva y el pago de contado van como VENTA NO SUJETA; los intereses del
+            financiamiento son un servicio gravado (IVA 13 % incluido en el monto).
+            'arrendamiento': arrendamiento con promesa de venta; todo el pago es servicio gravado.
+   taxRec   tratamiento de los recargos por mora: 'gravada' (predeterminado) o 'nosuj'.
+   dteEach  true (predeterminado): todo pago lleva DTE. false: solo los que tienen monto gravado. */
+const IVA=0.13;
+function taxOf(l,p){
+  const C=S.cfg,mode=C.taxMode||'compraventa',a=r2(+p.a||0),o={nosuj:0,exenta:0,gravada:0,lines:[]};
+  const tail=`lote ${l.num}${l.mz?', bloque '+l.mz:''}, ${S.name}`;
+  const add=(desc,kind,m)=>{m=r2(m);if(m<=0.004)return;o[kind]=r2(o[kind]+m);o.lines.push({desc,kind,m})};
+  const t=p.t||'cuota';
+  if(t==='exo')return o;
+  if(mode==='arrendamiento'){add((t==='recargo'?'Recargo por mora':'Cuota de arrendamiento con promesa de venta')+' del '+tail,'gravada',a)}
+  else if(t==='recargo')add('Recargo por mora del '+tail,C.taxRec==='nosuj'?'nosuj':'gravada',a);
+  else if(isCuotaPay(p)){const sp=(paySplit(l)[p.id])||{cap:a,int:0};add('Abono a capital del '+tail,'nosuj',sp.cap);add('Intereses de financiamiento del '+tail,'gravada',sp.int);
+    const rest=r2(a-sp.cap-sp.int);if(rest>0.004)add('Abono a capital del '+tail,'nosuj',rest)}
+  else add(({prima:'Prima',reserva:'Reserva',contado:'Pago del precio'}[t]||'Abono')+' del '+tail,'nosuj',a);
+  o.iva=r2(o.gravada-o.gravada/(1+IVA));o.total=r2(o.nosuj+o.exenta+o.gravada);
+  return o;
+}
+const TAXK={nosuj:'Venta no sujeta',exenta:'Venta exenta',gravada:'Venta gravada'};
+const needsDte=(l,p)=>{if(p.void||p.t==='exo')return false;if(S.cfg.dteEach===false)return taxOf(l,p).gravada>0.004;return true};
+const hasDte=p=>!!(p.dte_code||p.dte_num);
 function easyfactText(o){
-  const C=S.cfg;
-  return ['DATOS PARA EMITIR EL DTE','Cliente: '+(o.cli||''),o.dui?'DUI: '+o.dui:'',o.nit?'NIT: '+o.nit:'',
-    'Concepto: '+o.concepto,'Monto: '+m2(o.a),'Fecha del pago: '+fdr(o.d),'Forma de pago: '+payMethodText(o),'Recibo interno N.º '+rnum(o.rn),'Emisor: '+(C.empresa||S.name)].filter(Boolean).join('\n');
+  const C=S.cfg,x=taxOf(o.l,o.p),B='\u0000';
+  const L=['DATOS PARA EMITIR EL DTE',
+    'Tipo de documento: Factura (consumidor final). Si el cliente es contribuyente con NRC, usa Comprobante de crédito fiscal.',
+    'Condición de la operación: Contado',B,
+    'Cliente: '+(o.cli||''),o.dui&&'DUI: '+o.dui,o.nit&&'NIT: '+o.nit,'Fecha del pago: '+fdr(o.d),'Forma de pago: '+payMethodText(o),B,
+    'DETALLE',...x.lines.map((d,i)=>`${i+1}. ${d.desc} · ${TAXK[d.kind]}: ${m2(d.m)}`),B,
+    'Total no sujeto: '+m2(x.nosuj),x.exenta&&'Total exento: '+m2(x.exenta),'Total gravado (IVA incluido): '+m2(x.gravada),x.gravada&&'IVA 13 % incluido: '+m2(x.iva),'TOTAL: '+m2(x.total),
+    !x.gravada&&'Sin IVA: el terreno no está gravado con IVA (venta no sujeta).',B,
+    'Recibo interno N.º '+rnum(o.rn),'Emisor: '+(C.empresa||S.name)];
+  return L.filter(Boolean).join('\n').split(B).map(s=>s.replace(/^\n|\n$/g,'')).join('\n');
 }
 let RREF=null;
 async function openReceipt(ref,silent){
@@ -1164,7 +1197,7 @@ async function openReceipt(ref,silent){
     <p class="fine">Comprobante interno de pago. No sustituye la factura ni el documento tributario electrónico.</p>
   </div>
   <div class="row"><button class="pri" id="rpdf">Descargar PDF</button><button id="rcopy">Copiar texto</button>${!o.void&&p.t!=='exo'?'<button id="rez">Copiar datos para Easyfact</button>':''}<button id="rclose">Cerrar</button></div>
-  ${canDte?`<form id="dtef" class="sect" autocomplete="off"><h3>Factura electrónica (DTE)</h3><p class="small">Emite el documento en Easyfact con los datos copiados y anota aquí su número de control y código de generación.</p>
+  ${canDte?`<form id="dtef" class="sect" autocomplete="off"><h3>Factura electrónica (DTE)</h3>${(()=>{const x=taxOf(o.l,p);return `<div class="kv" style="margin:6px 0 8px">${x.lines.map(d=>`<div><small>${esc(TAXK[d.kind])}</small><b>${m2(d.m)}</b></div>`).join('')}${x.gravada?`<div><small>IVA 13 % incluido</small><b>${m2(x.iva)}</b></div>`:''}</div>${needsDte(o.l,p)?'':'<p class="small" style="margin:0 0 6px">Según la configuración de Tributación, este pago no requiere DTE.</p>'}`})()}<p class="small">Emite el documento en Easyfact con los datos copiados y anota aquí su número de control y código de generación.</p>
     <div class="g2">${F('Número de control','dte_num',p.dte_num)}${F('Fecha de emisión','dte_date',p.dte_date||TODAY,'date')}</div>
     <div style="margin-top:10px">${F('Código de generación','dte_code',p.dte_code,'text','placeholder="XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX"')}</div>
     <div class="row"><button class="pri">Guardar datos del DTE</button></div></form>`:''}`;
@@ -1282,7 +1315,7 @@ function renderCobros(){
   const agT=ag.reduce((t,o)=>{for(const k of ['cur','b1','b2','b3','b4','venc','total'])t[k]=(t[k]||0)+o[k];return t},{});
   const dayMv=all.filter(m=>m.d===CDAY&&(!CUSER||m.by===CUSER));
   const byM={};for(const m of dayMv)if(counts(m))byM[m.method]=r2((byM[m.method]||0)+m.a);
-  const dtePend=mv.filter(m=>counts(m)&&!(m.p.dte_code||m.p.dte_num));
+  const dtePend=mv.filter(m=>counts(m)&&!hasDte(m.p)&&needsDte(m.l,m.p));
   const cashiers=[...new Set(all.map(m=>m.by).filter(Boolean))];
   box.innerHTML=`<div class="cohead"><h2>Cobros de ${esc(mname(RM))}</h2><div class="row"><label>Mes<input type="month" id="rmon" value="${RM}"></label></div></div>
   <nav class="secnav"><a href="#" data-s="s-contactar">Para contactar (${ct.length})</a><a href="#" data-s="s-antig">Antigüedad de saldos</a><a href="#" data-s="s-proy">Proyección</a><a href="#" data-s="s-mov">Movimientos</a><a href="#" data-s="s-corte">Corte de caja</a><a href="#" data-s="s-dte">DTE (${dtePend.length} pendientes)</a><a href="#" data-s="s-cont">Reporte contable</a><a href="#" data-s="ecsec">Estado de cuenta</a></nav>
@@ -1412,8 +1445,8 @@ const xdate=s=>{if(!s)return '';const [y,m,d]=String(s).slice(0,10).split('-').m
 async function xlsDte(mv){
   let X;try{X=await excelJS()}catch(e){toast('No se pudo cargar el generador de Excel.');return}
   const wb=new X.Workbook();wb.creator='PREDIUM ERP';
-  const rows=mv.filter(counts).map(m=>{const c=cliById(m.l.client_id)||{};const o=rcData(m.ref)||{};return [xdate(m.d),rnum(m.rn),c.name||m.cli,c.dui||m.l.dui,c.nit||'',c.address||'',c.email||'',c.tel||m.l.tel,o.concepto||'',r2(m.a),METH[m.method]||'',m.p.bank,m.p.ref,m.p.dte_num,m.p.dte_code,m.p.dte_date?xdate(m.p.dte_date):'',m.p.dte_num||m.p.dte_code?'Emitido':'Pendiente']});
-  const ws=sheet(wb,'Pagos para DTE',['Fecha','Recibo','Cliente','DUI','NIT','Dirección','Correo','Teléfono','Concepto','Monto','Forma de pago','Banco','Referencia','DTE número de control','DTE código de generación','DTE fecha','Estado'],rows,[9]);
+  const rows=mv.filter(counts).map(m=>{const c=cliById(m.l.client_id)||{};const o=rcData(m.ref)||{};return [xdate(m.d),rnum(m.rn),c.name||m.cli,c.dui||m.l.dui,c.nit||'',c.address||'',c.email||'',c.tel||m.l.tel,o.concepto||'',r2(m.a),METH[m.method]||'',m.p.bank,m.p.ref,m.p.dte_num,m.p.dte_code,m.p.dte_date?xdate(m.p.dte_date):'',m.p.dte_num||m.p.dte_code?'Emitido':needsDte(m.l,m.p)?'Pendiente':'No requiere',...(()=>{const x=taxOf(m.l,m.p);return [x.nosuj,x.exenta,x.gravada,x.iva]})()]});
+  const ws=sheet(wb,'Pagos para DTE',['Fecha','Recibo','Cliente','DUI','NIT','Dirección','Correo','Teléfono','Concepto','Monto','Forma de pago','Banco','Referencia','DTE número de control','DTE código de generación','DTE fecha','Estado','Venta no sujeta','Venta exenta','Venta gravada (IVA incluido)','IVA 13 % incluido'],rows,[9,17,18,19,20]);
   ws.getColumn(1).numFmt='dd/mm/yyyy';ws.getColumn(16).numFmt='dd/mm/yyyy';
   await saveWorkbook(wb,fname('Pagos para DTE '+RM+' '+S.name)+'.xlsx','el Excel');
 }
@@ -1897,7 +1930,7 @@ function notifs(){
   const o=[];const late=S.lots.filter(l=>l.st==='cuo'&&calc(l).late);
   if(late.length)o.push(['mora','alert',`${late.length} lote${late.length>1?'s':''} en mora`,'Clientes con cuotas atrasadas']);
   try{const ct=contactList().filter(x=>!(x.l.st==='cuo'&&calc(x.l).late));if(ct.length)o.push(['venc','calendar',`${ct.length} cuota${ct.length>1?'s':''} por vencer`,`En los próximos ${+(S.cfg.waDays??5)} días`])}catch(e){}
-  try{const ym=TODAY.slice(0,7),dp=movements().filter(m=>m.d&&m.d.slice(0,7)===ym&&counts(m)&&!(m.p.dte_code||m.p.dte_num));if(dp.length)o.push(['reportes','file',`${dp.length} pago${dp.length>1?'s':''} sin DTE este mes`,'Factura electrónica pendiente'])}catch(e){}
+  try{const ym=TODAY.slice(0,7),dp=movements().filter(m=>m.d&&m.d.slice(0,7)===ym&&counts(m)&&!hasDte(m.p)&&needsDte(m.l,m.p));if(dp.length)o.push(['reportes','file',`${dp.length} pago${dp.length>1?'s':''} sin DTE este mes`,'Factura electrónica pendiente'])}catch(e){}
   if(can('cfg')){const pu=Object.values(PROFILES||{}).filter(p=>!p.active).length;if(pu)o.push(['usuarios','users',`${pu} usuario${pu>1?'s':''} por activar`,'Usuarios y permisos'])}
   const r=S.lots.filter(l=>l.st==='res'&&l.rdate&&dayN(TODAY)-dayN(l.rdate)>30).length;if(r)o.push(['reservas','bookmark',`${r} reserva${r>1?'s':''} con más de 30 días`,'Reservaciones'])
   return o;
@@ -2145,7 +2178,7 @@ for(const id of ['doimp','wipe'])$('#'+id).addEventListener('click',async e=>{co
   b.dataset.bk=1;b.click();setTimeout(()=>{delete b.dataset.bk},5000)},true);
 
 /* ---------- Configuración por pestañas ---------- */
-const CFGT=[['general','General'],['personal','Personalización'],['empresa','Empresa'],['proyecto','Proyecto'],['fin','Parámetros financieros'],['mora','Recargos por mora'],['wa','WhatsApp'],['recibos','Recibos'],['usr','Usuarios y permisos'],['seg','Seguridad'],['bk','Respaldos']];
+const CFGT=[['general','General'],['personal','Personalización'],['empresa','Empresa'],['proyecto','Proyecto'],['fin','Parámetros financieros'],['mora','Recargos por mora'],['wa','WhatsApp'],['recibos','Recibos'],['trib','Tributación'],['usr','Usuarios y permisos'],['seg','Seguridad'],['bk','Respaldos']];
 let CFGTAB=UI2.cfgtab||'general';
 const _rcfg=renderCfg;
 let CFGSEQ=0;
@@ -2172,6 +2205,16 @@ renderCfg=async function(){
   extra('personal',personalHtml());
   b.querySelector('[data-ct=proyecto]').insertAdjacentHTML('beforeend',`<h3 style="margin-top:16px">Distribución del terreno</h3>${landHtml()}`);
   extra('recibos',`<h3>Numeración de recibos</h3><div id="rcnum" class="small">${(S.cfg.dbv||0)>=14?'Consultando…':'Para ver y cambiar la numeración, ejecuta primero <b>migracion-1.4.sql</b> en Supabase.'}</div><h3 style="margin-top:16px">Recibos</h3><p class="small">Los recibos se numeran solos y en orden (la base de datos impide números repetidos). Usan el nombre, teléfono y dirección de la pestaña <b>Empresa</b>. Un recibo emitido no se borra: si tiene un error, un administrador lo anula con su motivo y queda con el sello “ANULADO”.</p><p class="small">Para la factura electrónica, cada recibo tiene el botón “Copiar datos para Easyfact” y un espacio para anotar el número de control y el código de generación del DTE.</p>`);
+  {const tm=S.cfg.taxMode||'compraventa',dis=adm?'':'disabled';
+  extra('trib',`<h3>Tributación de los pagos</h3><p class="small" style="max-width:760px">Define cómo se clasifica cada pago para la factura electrónica (DTE). Se usa en el recibo, en “Copiar datos para Easyfact” y en el Excel de pagos para DTE. Confírmalo con tu contador.</p>
+   <div style="display:grid;gap:10px;max-width:760px;margin-top:8px">
+    <label class="chk opt"><input type="radio" name="taxMode" value="compraventa" ${tm==='compraventa'?'checked':''} ${dis}><span><b>Promesa de venta o compraventa a plazos</b><br><span class="small">El terreno no está gravado con IVA: la prima, la reserva y los abonos a capital van como <b>venta no sujeta</b>. Si se cobran intereses de financiamiento, esos sí van como venta gravada con IVA 13 %.</span></span></label>
+    <label class="chk opt"><input type="radio" name="taxMode" value="arrendamiento" ${tm==='arrendamiento'?'checked':''} ${dis}><span><b>Arrendamiento con promesa de venta</b><br><span class="small">Cada cuota es un servicio de arrendamiento: todo el pago va como <b>venta gravada</b> con IVA 13 % incluido.</span></span></label>
+    <label>Recargos por mora<select id="trec" ${dis}><option value="gravada"${S.cfg.taxRec!=='nosuj'?' selected':''}>Venta gravada (IVA 13 % incluido)</option><option value="nosuj"${S.cfg.taxRec==='nosuj'?' selected':''}>Venta no sujeta</option></select></label>
+    <label class="chk"><input type="checkbox" id="tdte" ${S.cfg.dteEach===false?'':'checked'} ${dis}> Emitir DTE por cada pago (si se desmarca, solo se piden los pagos con monto gravado)</label>
+   </div>
+   <div class="kv" style="max-width:760px;margin-top:12px"><div><small>Ejemplo: abono de $500.00 sin intereses</small><b>${tm==='arrendamiento'?'Gravada $500.00 · IVA $57.52':'No sujeta $500.00 · sin IVA'}</b></div></div>
+   <p class="small" style="max-width:760px">El programa no envía el DTE a Hacienda: prepara los datos para que lo emitas en Easyfact y guardes su número de control y su código de generación.</p>`);}
   extra('usr',`<h3>Usuarios y permisos</h3><p class="small">Administra las cuentas, sus roles y contraseñas.</p><button id="cg-usr">${IC('shield')}Abrir Usuarios y permisos</button>`);
   const nAdm=Object.values(PROFILES||{}).filter(p=>p.active&&p.role==='admin').length;
   extra('seg',`<h3>Seguridad</h3><div class="kv" style="max-width:640px"><div><small>Administradores activos</small><b style="color:${nAdm<2?'var(--err)':'inherit'}">${nAdm}</b></div><div><small>Sesión</small><b>${esc((ME_PROFILE&&ME_PROFILE.email)||'')}</b></div></div>${nAdm<2?'<p class="small" style="color:var(--err)">Recomendación: ten al menos dos administradores activos.</p>':''}<p class="small">Los pagos no se pueden borrar ni modificar; solo un administrador puede anularlos con motivo. Cada cambio queda en la bitácora.</p><div class="row"><button id="cg-pw">${IC('key')}Cambiar mi contraseña</button>${adm?`<button id="cg-aud">${IC('history')}Ver bitácora</button>`:''}</div>`);
@@ -2182,6 +2225,10 @@ renderCfg=async function(){
     if(f)f.classList.toggle('xhide',!['empresa','fin','mora','wa'].includes(CFGTAB));$('#cfgtabs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',String(x.dataset.ct===CFGTAB)))};
   $('#cfgtabs').querySelectorAll('button').forEach(x=>x.onclick=()=>{CFGTAB=x.dataset.ct;UI2.cfgtab=CFGTAB;saveUI2();showT()});
   showT();bindPersonal(b);
+  if(adm){const setT=(k,v)=>{commit(()=>{S.cfg[k]=v});toast('Tributación guardada.');renderCfg()};
+    b.querySelectorAll('[name=taxMode]').forEach(r=>r.onchange=()=>setT('taxMode',r.value));
+    const tr=$('#trec');if(tr)tr.onchange=()=>setT('taxRec',tr.value);
+    const td=$('#tdte');if(td)td.onchange=()=>setT('dteEach',td.checked)}
   if((S.cfg.dbv||0)>=14)loadRcNum();
   const qp=$('#cg-poly');if(qp)qp.onclick=openPolyWipe;
   const on=(id,fn)=>{const e=$('#'+id);if(e)e.onclick=fn};
